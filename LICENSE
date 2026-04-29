@@ -19,10 +19,3 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
-
-----
-
-The original 1996 Turbo Pascal source files preserved under reference/
-(MMAZE.PAS, MMMAPED.PAS) are Kent Dahl's freeware release and retain his
-original distribution terms. The Fraktur Modern font (assets/fraktmod.ttf) is
-distributed under its own license — see assets/license.txt.

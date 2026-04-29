@@ -232,10 +232,14 @@ change is Pascal-faithful or a deliberate addition.
 
 MIT. See [LICENSE](./LICENSE).
 
-The original game's freeware terms apply to the 1996 binary distribution. The
-Ruby port is dual-licensed under GPL v2 / Ruby's license. This web port is
-released under MIT with Kent's blessing — he gave the green light to do
-"whatever I wanted" with it.
+The original game's freeware terms apply to the 1996 binary distribution.
+The original Turbo Pascal source under [reference/](./reference/) (MMAZE.PAS,
+MMMAPED.PAS) retains Kent's original freeware terms. The Ruby port is
+dual-licensed under GPL v2 / Ruby's license. The Fraktur Modern font
+([assets/fraktmod.ttf](./assets/fraktmod.ttf)) ships under its own license —
+see [assets/license.txt](./assets/license.txt). This web port is released
+under MIT with Kent's blessing — he gave the green light to do "whatever I
+wanted" with it.
 
 ---
 
