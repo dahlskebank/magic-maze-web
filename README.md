@@ -187,22 +187,20 @@ most browsers.
 
 ## Credits
 
-**Original game design, artwork, sounds, and code:** Kent Dahl
-([@kentdahl](https://github.com/kentdahl)) — across all four implementations
-(Atari ST 1990–91, Turbo Pascal 1994–96, Ruby/SDL2 2004–2024, and assets
-re-used here).
+**Original game** — Kent Dahl ([@kentdahl](https://github.com/kentdahl)),
+across all implementations (Atari ST 1990–91, Turbo Pascal 1994–96, Ruby/SDL2
+2004–2024, and assets re-used here):
 
-**Level design (1996):** Kent Dahl, with one level co-designed by Daniel Dahl,
-per the original `README.TXT`.
-
-**Game testing:** Per Ejnar Thomsen (Pascal original), Randi Rørvik (Ruby port),
-Daniel Dahl (Pascal original and Ruby port).
-
-**Debian packaging of the Ruby port:** Joe Nahmias, Petter Reinholdtsen.
+- **Idea, design & coding:** Kent Dahl
+- **Graphics design:** Kent Dahl
+- **Level design:** Kent Dahl, Daniel Dahl
+- **Game testing:** Per Ejnar Thomsen (original), Randi Rørvik (Ruby port), Daniel Dahl (original & Ruby port)
 
 **Web port (this repo):** [Daniel Dahl](https://danieldahl.com), with
 [Claude](https://claude.ai) as a pair-programming and reverse-engineering
 assistant.
+
+**Debian packaging of the Ruby port:** Joe Nahmias, Petter Reinholdtsen.
 
 **Font:** Fraktur Modern by Robert Pfeffer (free), as used in the Ruby port.
 
