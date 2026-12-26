@@ -21,12 +21,20 @@ import os
 import struct
 import sys
 import wave
+import zipfile
 from pathlib import Path
 from PIL import Image
 
-GAME_DIR = Path(__file__).resolve().parent.parent / 'game'
-OUT_DIR  = Path(__file__).resolve().parent.parent / 'web' / 'assets'
-LVL_DIR  = Path(__file__).resolve().parent.parent / 'web' / 'levels'
+# Usage (needs Pillow: pip install pillow):
+#   python tools/extract_assets.py              # overwrites assets/ and levels/
+#   python tools/extract_assets.py _temp/check  # writes there instead, to compare
+#
+# The original game files are read straight from the 1996 archive.
+ROOT     = Path(__file__).resolve().parent.parent
+GAME     = zipfile.ZipFile(ROOT / 'reference' / 'mmaze.zip')
+OUT_ROOT = Path(sys.argv[1]) if len(sys.argv) > 1 else ROOT
+OUT_DIR  = OUT_ROOT / 'assets'
+LVL_DIR  = OUT_ROOT / 'levels'
 
 # Constants from MMAZE.PAS
 MAX_SPR        = 57          # 0..57 = 58 special sprites
@@ -103,7 +111,7 @@ def build_spritesheet(spr_bytes: bytes, palette):
     return len(sprites), cols, rows
 
 def extract_sprites_and_palette():
-    raw = (GAME_DIR / 'MM_SPR.DAT').read_bytes()
+    raw = GAME.read('MM_SPR.DAT')
     palette = load_palette(raw[:PALETTE_BYTES])
     n, cols, rows = build_spritesheet(raw, palette)
 
@@ -142,7 +150,7 @@ def extract_sprites_and_palette():
             'monsters_count':  20,
         },
     }
-    (OUT_DIR / 'sprites.json').write_text(json.dumps(meta, indent=2))
+    (OUT_DIR / 'sprites.json').write_text(json.dumps(meta, indent=2), newline='\n')
     print(f"  sprites.png  : {n} tiles in {cols}x{rows} grid")
     print(f"  sprites.json : palette + indices")
 
@@ -200,7 +208,7 @@ def extract_screens():
     for name, src in [('title', 'MM_TITLE.GRA'),
                       ('end',   'MM_END.GRA'),
                       ('back',  'MM_BACK.GRA')]:
-        img = decode_pcx((GAME_DIR / src).read_bytes())
+        img = decode_pcx(GAME.read(src))
         out = OUT_DIR / f'{name}.png'
         img.save(out)
         print(f"  {out.name:14s}: {img.size[0]}x{img.size[1]}")
@@ -212,10 +220,10 @@ def extract_screens():
 def extract_maps():
     levels = []
     for n in range(1, 11):
-        path = GAME_DIR / f'MM_MAP.{n:03d}'
-        raw = path.read_bytes()
+        source = f'MM_MAP.{n:03d}'
+        raw = GAME.read(source)
         if raw[:12] != b'MagicMazeMap':
-            print(f"  WARNING: {path.name} missing signature")
+            print(f"  WARNING: {source} missing signature")
 
         # Map files are stored with trailing zeros stripped — the original
         # Pascal code zero-fills the buffer before BlockRead, so any tiles
@@ -256,14 +264,14 @@ def extract_maps():
             'tiles':        tiles,
         }
         out = LVL_DIR / f'level{n:02d}.json'
-        out.write_text(json.dumps(level))
+        out.write_text(json.dumps(level), newline='\n')
         # Quick-look summary
         n_monsters = sum(1 for r in tiles for t in r if 40 <= t[1] < 60)
         print(f"  level{n:02d}.json: {name!r:35s} start=({start_x},{start_y}) monsters={n_monsters}")
         levels.append({'index': n, 'name': name, 'file': out.name})
 
     # Index file lists levels in order
-    (LVL_DIR / 'index.json').write_text(json.dumps(levels, indent=2))
+    (LVL_DIR / 'index.json').write_text(json.dumps(levels, indent=2), newline='\n')
 
 # ---------------------------------------------------------------------------
 # 4. Sound samples
@@ -280,7 +288,7 @@ SOUND_RATES = {1: 22222, 2: 22222, 3: 22222, 4: 8000}
 
 def extract_sounds():
     for n in range(1, 5):
-        raw = (GAME_DIR / f'MM_SAM.{n:03d}').read_bytes()
+        raw = GAME.read(f'MM_SAM.{n:03d}')
         # Apply the same XOR 127 the original code does, then convert signed
         # 8-bit to unsigned 8-bit for WAV (which uses unsigned for 8-bit PCM).
         decoded = bytearray()
