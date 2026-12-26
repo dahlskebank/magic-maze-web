@@ -1,60 +1,75 @@
 // input.js — keyboard handler exposing two distinct concepts from the Pascal
 // source:
 //
-//   isPressed(action) — "is this key currently held down?" (Pascal Key[scXxx])
-//                       Used for movement, charging up heal/mana, etc.
+//   isPressed(action) — "is this key down?" (Pascal Key[scXxx])
+//                       Used for movement, charging up heal/mana, etc. Also
+//                       true for a key that was tapped and released since the
+//                       last tick, so quick taps are never lost.
 //   lastPress         — "what was the most recent keydown?" (Pascal LastPress)
 //                       Single-shot triggers — menu selection, cycle spell.
-//                       Cleared after each game tick.
+//
+// engine.update() calls endTick() once per game tick, which clears the taps
+// and lastPress.
 //
 // Action names come from BRIEF.md decision #4 so future milestones (mobile,
 // gamepad) only need to remap inputs to actions, not retouch the engine.
 
 console.log('[input.js] loaded');
 
-// One key may map to multiple actions (e.g. 'Enter' is both confirm AND cast).
-// One action may have multiple keys.
+// Physical keys (event.code), so letters work on every keyboard layout.
+// One key may map to multiple actions (e.g. 'Enter' is both confirm AND yes).
+// The FIRST action is the one lastPress reports. One action may have multiple
+// keys.
 const KEY_MAP = {
-  ArrowUp:    ['up'],
-  ArrowRight: ['right'],
-  ArrowDown:  ['down'],
-  ArrowLeft:  ['left'],
-  Control:    ['cast'],
-  Alt:        ['cycle_spell'],
-  Tab:        ['cycle_2nd'],
-  Space:      ['trigger_2nd', 'confirm'],
-  KeyH:       ['heal'],
-  KeyN:       ['mana', 'no'],     // 'no' answers a confirm dialog
-  KeyM:       ['map'],
-  KeyL:       ['look_ahead'],
-  KeyS:       ['sound_toggle'],
-  KeyY:       ['yes'],
-  KeyQ:       ['no'],              // also dismisses confirm dialogs; Alt+Q = quit
-  KeyK:       ['cheat_k'],
-  KeyD:       ['cheat_d'],
-  F1:         ['help'],
-  F4:         ['load'],
-  F5:         ['save'],
-  F9:         ['restart'],
-  F10:        ['quit'],             // single-key quit shortcut (Pascal scF10)
-  PageUp:     ['vol_up'],
-  PageDown:   ['vol_down'],
-  Enter:      ['confirm', 'yes'],  // also accepts a confirm dialog
-  Escape:     ['cancel'],
-  NumpadAdd:      ['speed_up'],
-  NumpadSubtract: ['speed_down'],
-  Equal:          ['speed_up'],    // = key (shift gives + on US layout)
-  Minus:          ['speed_down'],  // - key
+  ArrowUp:      ['up'],
+  ArrowRight:   ['right'],
+  ArrowDown:    ['down'],
+  ArrowLeft:    ['left'],
+  ControlLeft:  ['cast'],
+  ControlRight: ['cast'],
+  // Second fire key. Ctrl is the original one, but Chrome reserves Ctrl+N
+  // (new window) and Ctrl+PgUp/PgDn (switch tab), and a page can't block those.
+  Space:        ['confirm', 'cast'],
+  AltLeft:      ['cycle_spell'],
+  AltRight:     ['cycle_spell'],
+  KeyH:         ['heal'],
+  KeyN:         ['mana', 'no'],     // 'no' answers a confirm dialog
+  KeyM:         ['map'],
+  KeyL:         ['look_ahead'],
+  KeyS:         ['sound_toggle'],
+  KeyY:         ['yes'],
+  KeyQ:         ['quit_q'],         // leaves menus; Alt+Q quits during play
+  KeyK:         ['cheat_k'],
+  KeyD:         ['cheat_d'],
+  F1:           ['help'],
+  F4:           ['load'],
+  F5:           ['save'],
+  F9:           ['restart'],
+  F10:          ['quit'],           // single-key quit shortcut (Pascal scF10)
+  PageUp:       ['vol_up'],
+  PageDown:     ['vol_down'],
+  Enter:        ['confirm', 'yes'], // also accepts a confirm dialog
+  NumpadEnter:  ['confirm', 'yes'],
+  Escape:       ['cancel'],
 };
 
-// Resolve event.code first (layout-independent), then event.key for modifier
-// names ('Control', 'Alt', 'Shift') which arrive as keys not codes.
+// Keys where the printed character matters, not the position: '+' and '-' sit
+// in different places on a Norwegian and a US keyboard. '=' is the US '+' key
+// without Shift. The numpad keys report '+' and '-' too.
+const CHAR_MAP = {
+  '+': ['speed_up'],
+  '=': ['speed_up'],
+  '-': ['speed_down'],
+};
+
 function actionsFor(ev) {
-  return KEY_MAP[ev.code] || KEY_MAP[ev.key] || [];
+  return CHAR_MAP[ev.key] || KEY_MAP[ev.code] || [];
 }
 
-const held = new Set();
+const held = new Map();        // key code → its actions, while the key is down
+const tapped = new Set();      // actions pressed since the last tick
 let lastPress = null;
+let ctrlDownAt = -Infinity;    // when left Ctrl went down, for the AltGr check
 let attached = false;
 let onFirstGesture = null;     // called on the very first keydown (audio unlock)
 
@@ -68,15 +83,31 @@ export function attach(firstGestureCb) {
     if (!actions.length) return;
     ev.preventDefault();
     if (ev.repeat) return;
-    for (const a of actions) held.add(a);
+    if (ev.code === 'ControlLeft') ctrlDownAt = ev.timeStamp;
+    if (ev.key === 'AltGraph') dropFakeCtrl(ev);
+    held.set(ev.code, actions);
+    for (const a of actions) tapped.add(a);
     lastPress = actions[0];
   });
-  window.addEventListener('keyup', (ev) => {
-    for (const a of actionsFor(ev)) held.delete(a);
-  });
-  window.addEventListener('blur', () => { held.clear(); });
+  // Release by key, not by character: with Shift involved, a key can report
+  // one character going down and another coming up.
+  window.addEventListener('keyup', (ev) => { held.delete(ev.code); });
+  window.addEventListener('blur', () => { held.clear(); tapped.clear(); });
 }
 
-export function isPressed(action) { return held.has(action); }
+// Windows sends AltGr (right Alt on most European keyboards) as a left Ctrl
+// press plus an AltGraph press at the same moment. Without this, changing
+// spell would also fire one. A Ctrl that was already held is left alone.
+function dropFakeCtrl(ev) {
+  if (ev.timeStamp - ctrlDownAt > 20) return;
+  held.delete('ControlLeft');
+  tapped.delete('cast');
+}
+
+export function isPressed(action) {
+  if (tapped.has(action)) return true;
+  for (const actions of held.values()) if (actions.includes(action)) return true;
+  return false;
+}
 export function getLastPress() { return lastPress; }
-export function consumeLastPress() { lastPress = null; }
+export function endTick() { lastPress = null; tapped.clear(); }

@@ -6,6 +6,7 @@
 //   'transition'      — fade-out / "Entering level N" / fade-in stack
 //   'endSequence'     — LuciPer image then scrolling credits
 //   'gameOverScreen'  — frozen play view + banner, awaits keypress
+//   'goodbye'         — what "Quit" shows, awaits keypress
 //   'play'            — gameplay viewport + HUD (M1/M2/M3 baseline)
 //   'healing' / 'mana' — same as play, HUD spell icon shows the heal/mana sigil
 //   'map'             — magic map replaces the gameplay viewport
@@ -21,7 +22,7 @@ import {
   backImage, titleImage, endImage, paletteColor, meta, MAX_SPR,
 } from './assets.js';
 import { tickMsRef, TICK_MS_DEFAULT, TICK_MS_MIN, TICK_MS_MAX } from './modes.js';
-import { TITLE_ITEMS, getCredits } from './flow.js';
+import { TITLE_ITEMS, getCredits, getGoodbyeLines } from './flow.js';
 
 const VIEW_PX = 16;
 const VIEW_PY = 16;
@@ -37,6 +38,8 @@ const KEYS_X = 215, KEYS_Y = 16, KEY_STEP = 7;
 const LIFE_X = 215, LIFE_Y = 57, BAR_H = 8;
 const MANA_X = 215, MANA_Y = 65;
 const SCORE_X = 215, SCORE_Y = 77, SCORE_W = 100, SCORE_H = 13;
+const TRAINING_X = 238, TRAINING_Y = 180;    // MMAZE.PAS:1046-1048
+const NOTICE_X = 248, NOTICE_Y = 120;        // empty part of the panel
 
 // Magic-map layout (MMAZE.PAS:818-830).
 const MAP_OX = 32, MAP_OY = 32, MAP_W = 128;
@@ -63,6 +66,7 @@ export function draw(state) {
     case 'trainingSelect':  drawTrainingSelect(state);  return;
     case 'endSequence':     drawEndSequence(state);     return;
     case 'transition':      drawTransition(state);      return;
+    case 'goodbye':         drawGoodbye();              return;
   }
 
   // Everything else needs a level to draw against.
@@ -106,6 +110,8 @@ function drawPlayFrame(state) {
   drawKeys(state);
   drawBars(state);
   drawScore(state);
+  if (state.training) drawTrainingLabel();
+  drawNotice(state);
 }
 
 // --- gameplay viewport --------------------------------------------------
@@ -245,6 +251,24 @@ function drawScore(state) {
   ctx.textAlign = 'start';
 }
 
+function drawTrainingLabel() {
+  ctx.font = 'bold 13px "Lucida Console", Consolas, monospace';
+  ctx.fillStyle = '#000';
+  ctx.fillText('TRAINING!', TRAINING_X + 2, TRAINING_Y + 2);
+  ctx.fillStyle = paletteColor(9);
+  ctx.fillText('TRAINING!', TRAINING_X, TRAINING_Y);
+}
+
+// Short message beside the maze, e.g. "Game saved".
+function drawNotice(state) {
+  if (!state.notice || performance.now() > state.notice.untilMs) return;
+  ctx.fillStyle = paletteColor(10);
+  ctx.font = 'bold 11px "Lucida Console", Consolas, monospace';
+  ctx.textAlign = 'center';
+  ctx.fillText(state.notice.text, NOTICE_X, NOTICE_Y);
+  ctx.textAlign = 'start';
+}
+
 // --- title screen + menu ------------------------------------------------
 
 function drawTitleScreen(state) {
@@ -320,7 +344,9 @@ function drawTransition(state) {
 
   switch (t.phase) {
     case 'fadeOut1':
-      drawPlayFrame(state);
+      if (t.fadeFrom === 'title') drawTitleScreen(state);
+      else if (t.fadeFrom === 'trainingSelect') drawTrainingSelect(state);
+      else drawPlayFrame(state);
       drawFadeOverlay(t.progress);
       break;
     case 'show':
@@ -341,15 +367,15 @@ function drawTransitionInfo(t) {
   ctx.fillStyle = '#000';
   ctx.fillRect(0, 0, 320, 200);
 
-  const lvlText = `Entering level ${String(t.levelIndex).padStart(2, '0')}`;
+  const lvlText = `Entering level ${String(t.level.index).padStart(2, '0')}`;
   ctx.fillStyle = paletteColor(8);
   ctx.font = 'bold 12px "Lucida Console", Consolas, monospace';
   ctx.textAlign = 'center';
   ctx.fillText(lvlText, 160, 80);
-  if (t.levelName) {
+  if (t.level.name) {
     ctx.fillStyle = paletteColor(9);
     ctx.font = '11px "Lucida Console", Consolas, monospace';
-    ctx.fillText(t.levelName, 160, 100);
+    ctx.fillText(t.level.name, 160, 100);
   }
   ctx.fillStyle = paletteColor(7);
   ctx.font = '9px "Lucida Console", Consolas, monospace';
@@ -412,6 +438,21 @@ function drawCredits(state) {
   ctx.textAlign = 'start';
 }
 
+// --- goodbye ------------------------------------------------------------
+
+function drawGoodbye() {
+  ctx.fillStyle = '#000';
+  ctx.fillRect(0, 0, 320, 200);
+
+  ctx.fillStyle = paletteColor(7);
+  ctx.font = '11px "Lucida Console", Consolas, monospace';
+  ctx.textAlign = 'center';
+  getGoodbyeLines().forEach((line, i) => ctx.fillText(line, 160, 50 + i * 16));
+  ctx.font = '9px "Lucida Console", Consolas, monospace';
+  ctx.fillText('press any key', 160, 160);
+  ctx.textAlign = 'start';
+}
+
 // --- modal + help -------------------------------------------------------
 
 function drawConfirm(modal) {
@@ -450,8 +491,8 @@ function drawHelpScreen() {
   const lines = [
     'Arrow keys move the old dude.',
     '',
-    'CTRL :-  Fire attack spell',
-    'ALT :-   Choose attack spell',
+    'CTRL / Space :- Fire attack spell',
+    'ALT :-          Choose attack spell',
     '[F10] / Alt+Q :- Quit playing',
     '[H]: Heal          [M]: Magic Map',
     '[L]: Look ahead    [N]: Summon Mana',

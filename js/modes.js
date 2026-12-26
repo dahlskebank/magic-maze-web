@@ -16,17 +16,17 @@
 //   F4 load        ↔ MMAZE.PAS:871
 //   F5 save        ↔ MMAZE.PAS:873
 //
-// Save game is persisted to localStorage under SAVE_KEY instead of MM_SAV.GAM.
+// The save slot itself lives in save.js.
 
 console.log('[modes.js] loaded');
 
 import * as input from './input.js';
 import * as audio from './audio.js';
-import { tile } from './levels.js';
 import { state } from './engine.js';
 import * as flow from './flow.js';
+import { readSave, writeSave } from './save.js';
 
-const SAVE_KEY = 'magic_maze_save_v1';
+const NOTICE_MS = 2000;
 
 // Help screen tunables (MMAZE.PAS:65, :157).
 export const TICK_MS_DEFAULT = 100;
@@ -45,12 +45,15 @@ export function tryEnter() {
 
   // Heal & mana are held-key spells. The conditions match Pascal exactly:
   // heal needs PMana>2 AND PEnergy<97; mana needs PMana<97 AND PEnergy>20.
+  // The first step happens right away, so a quick tap also counts.
   if (last === 'heal' && state.pMana > 2 && state.pEnergy < 97) {
     state.mode = 'healing';
+    updateHealing();
     return;
   }
   if (last === 'mana' && state.pMana < 97 && state.pEnergy > 20) {
     state.mode = 'mana';
+    updateMana();
     return;
   }
   if (last === 'map' && state.pMana > 0) {
@@ -73,17 +76,18 @@ export function tryEnter() {
     return;
   }
   if (last === 'load') {
-    if (hasSave()) openConfirm('load a saved game', () => loadGame());
+    if (readSave()) openConfirm('load a saved game', () => loadGame());
     return;
   }
   if (last === 'save') {
-    openConfirm('save current game', () => saveGame());
+    // Not in training: it would overwrite the real save (MMAZE.PAS:873).
+    if (!state.training) openConfirm('save current game', () => saveGame());
     return;
   }
-  // Quit: F10 alone, OR Alt+Q held together (MMAZE.PAS:875). Q alone is a
-  // no-op during play — it only acts as 'no' inside a confirm dialog.
+  // Quit: F10 alone, OR Alt+Q held together (MMAZE.PAS:875). Q alone does
+  // nothing during play.
   const f10Quit = last === 'quit';
-  const altQQuit = input.isPressed('cycle_spell') && input.isPressed('no');
+  const altQQuit = input.isPressed('cycle_spell') && input.isPressed('quit_q');
   if (f10Quit || altQQuit) {
     openConfirm('quit this game', () => flow.enterTitle());
     return;
@@ -101,7 +105,6 @@ export function update() {
     case 'help':      updateHelp();      break;
     case 'confirm':   updateConfirm();   break;
   }
-  input.consumeLastPress();
 }
 
 // Heal: -2 mana, +2 energy per tick while H held. (Pascal does Dec(PMana)
@@ -163,7 +166,8 @@ function updateHelp() {
   if (input.getLastPress() === 'cancel') state.mode = 'play';
 }
 
-// Yes/no confirmation dialog.
+// Yes/no confirmation dialog. Only N and Esc mean No, like SureYN in the
+// original: the keys that open the dialog (F10, Alt+Q) are often still held.
 function updateConfirm() {
   if (!state.modal) { state.mode = 'play'; return; }
   if (input.isPressed('yes')) {
@@ -171,9 +175,7 @@ function updateConfirm() {
     state.modal = null;
     state.mode = 'play';
     if (fn) fn();
-  } else if (input.isPressed('no')
-             || input.isPressed('cancel')
-             || input.isPressed('quit')) {
+  } else if (input.isPressed('no') || input.isPressed('cancel')) {
     state.modal = null;
     state.mode = 'play';
   }
@@ -187,54 +189,22 @@ function openConfirm(text, onYes) {
 }
 
 function restartLevel() {
-  // Re-fetch the level from disk via the bootstrap callback. main.js wires it.
-  if (state.restartHook) state.restartHook(state.checkpoint.level, state.checkpoint.score);
+  state.goToLevelHook(state.checkpoint.level, state.checkpoint.score);
 }
 
 function saveGame() {
-  try {
-    localStorage.setItem(SAVE_KEY, JSON.stringify({
-      level: state.checkpoint.level,
-      score: state.checkpoint.score,
-    }));
-    audio.playSnd('bonus');
-  } catch (err) {
-    console.warn('[modes.js] save failed:', err);
-  }
+  const ok = writeSave(state.checkpoint.level, state.checkpoint.score);
+  if (ok) audio.playSnd('bonus');
+  state.notice = {
+    text: ok ? 'Game saved' : 'Could not save',
+    untilMs: performance.now() + NOTICE_MS,
+  };
 }
 
+// Loading always continues the real game, also from inside a training level.
 function loadGame() {
-  const data = readSave();
-  if (!data) return;
-  if (state.restartHook) state.restartHook(data.level, data.score);
-}
-
-function hasSave() {
-  return readSave() !== null;
-}
-
-function readSave() {
-  try {
-    const raw = localStorage.getItem(SAVE_KEY);
-    return raw ? JSON.parse(raw) : null;
-  } catch {
-    return null;
-  }
-}
-
-// --- accessor for the magic-map renderer --------------------------------
-
-// Returns a colour key per tile for the map view (MMAZE.PAS:818-830).
-//   0 = empty, 1 = wall, 2 = monster, 3 = locked door, 4 = player
-export const MAP_OPEN = 0, MAP_WALL = 1, MAP_MONSTER = 2, MAP_DOOR = 3, MAP_PLAYER = 4;
-export function mapPixelKind(x, y) {
-  if (x === state.px && y === state.py) return MAP_PLAYER;
-  const t = tile(state.level, x, y);
-  if (t[2]) return MAP_WALL;
-  for (const m of state.level.monsters) {
-    if (m.hp > 0 && m.x === x && m.y === y) return MAP_MONSTER;
-  }
-  const b = t[1];
-  if (b >= 33 && b <= 35) return MAP_DOOR;
-  return MAP_OPEN;
+  const save = readSave();
+  if (!save) return;
+  state.training = false;
+  state.goToLevelHook(save.level, save.score);
 }

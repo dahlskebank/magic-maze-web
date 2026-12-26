@@ -1,4 +1,8 @@
-// levels.js — fetch and parse a level JSON file.
+// levels.js — download and parse the level JSON files.
+//
+// All ten are downloaded at boot (about 20 KB compressed) and kept as text.
+// get() parses a level from scratch each time, because playing changes it:
+// chests disappear, doors open, monsters die.
 //
 // The extractor (see _temp/extract_assets.py) decoded the original 32 KB map
 // files into a 128x128 grid where each tile is [A, B, blocked]:
@@ -20,18 +24,29 @@ const MONSTERS_LAST = 60;       // exclusive
 // Toughness table from MMAZE.PAS:69 — the per-monster-type starting energy.
 const MONSTER_TOUGHNESS = [4,13,19,25,31,38,44,51,57,63,70,76,83,89,95,101,108,114,120,127];
 
-// Load levels/index.json — used by the title-screen training selector.
-export async function loadIndex() {
-  const r = await fetch('./levels/index.json');
-  if (!r.ok) throw new Error(`index.json: ${r.status}`);
-  return r.json();
+const texts = new Map();        // level number → its JSON text
+
+async function fetchText(file) {
+  const r = await fetch(`./levels/${file}`);
+  if (!r.ok) throw new Error(`${file}: ${r.status}`);
+  return r.text();
 }
 
-export async function load(n) {
-  const file = `level${String(n).padStart(2, '0')}.json`;
-  const resp = await fetch(`./levels/${file}`);
-  if (!resp.ok) throw new Error(`${file}: ${resp.status}`);
-  const raw = await resp.json();
+// Downloads every level listed in levels/index.json. Returns that list
+// ([{index, name, file}, …]), which the training selector shows.
+export async function loadAll() {
+  const list = JSON.parse(await fetchText('index.json'));
+  await Promise.all(list.map(async ({ index, file }) => {
+    texts.set(index, await fetchText(file));
+  }));
+  return list;
+}
+
+export function hasLevel(n) { return texts.has(n); }
+
+// A fresh copy of level n, with its monsters alive and its chests closed.
+export function get(n) {
+  const raw = JSON.parse(texts.get(n));
 
   const tiles = raw.tiles;
   const monsters = [];

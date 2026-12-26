@@ -6,9 +6,6 @@ fidelity, just nice-to-haves.
 
 ## Audio
 
-- **Death sound.** When `pEnergy < 1`, play something distinct (currently the
-  `argh` sample fires only when *monsters* die). Reuse `argh` at lower pitch,
-  or layer with a low drone.
 - **Level-exit sound.** When the player walks onto an exit tile, play a
   triumphant chime before the transition. Could synthesize a short arpeggio
   via OscillatorNode rather than adding a new WAV.

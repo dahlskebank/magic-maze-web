@@ -76,20 +76,21 @@ export const state = {
   levelExited: false,
   gameWon: false,
   // M4 — non-play modes (see modes.js):
-  mode: 'title',       // 'title' | 'play' | 'healing' | 'mana' | 'map' | 'lookAhead' | 'help' | 'confirm' | 'transition' | 'trainingSelect' | 'endSequence' | 'gameOverScreen'
+  mode: 'title',       // 'title' | 'play' | 'healing' | 'mana' | 'map' | 'lookAhead' | 'help' | 'confirm' | 'transition' | 'trainingSelect' | 'endSequence' | 'gameOverScreen' | 'goodbye'
   modal: null,         // { text, onYes } when mode === 'confirm'
   lookAheadX: 0, lookAheadY: 0,
   checkpoint: { level: 1, score: 0 },   // restart/save baseline (set per level)
-  restartHook: null,   // (level, score) => void, wired by main.js
+  goToLevelHook: null, // (level, score) => void, wired by game.js
+  notice: null,        // { text, untilMs } — short message beside the maze
   // M5 — flow / lifecycle:
   training: false,
   titleCursor: 0,
   trainCursor: 0,
   levelList: null,                      // [{index, name, file}, …] from levels/index.json
-  transition: null,                     // { phase, progress, levelIndex, levelName, … }
+  transition: null,                     // { phase, progress, level, score, fadeFrom, … }
   endSeq: null,                         // { phase, scrollY, … }
   gameOverStartMs: 0,
-  flowHooks: null,                      // { newGame, restore, train, quit, applyLoadedLevel }
+  flowHooks: null,                      // { newGame, restore, train }, wired by game.js
 };
 
 // --- lifecycle ----------------------------------------------------------
@@ -107,6 +108,7 @@ export function newGame() {
   state.monWait = 0;
   state.mode = 'play';
   state.modal = null;
+  state.notice = null;
 }
 
 // Bind the engine to a freshly-loaded level. Carries score/energy/mana/spell
@@ -135,12 +137,17 @@ export function applyLevel(level) {
 // --- main tick ----------------------------------------------------------
 
 export function update() {
+  runTick();
+  input.endTick();
+}
+
+function runTick() {
   // Flow modes (title, training, level transition, end sequence, game over)
   // are the outermost shells — they run with no level loaded or with the game
   // logic suspended.
   if (state.mode === 'title' || state.mode === 'trainingSelect'
       || state.mode === 'transition' || state.mode === 'endSequence'
-      || state.mode === 'gameOverScreen') {
+      || state.mode === 'gameOverScreen' || state.mode === 'goodbye') {
     flow.update();
     return;
   }
@@ -156,9 +163,20 @@ export function update() {
   }
 
   player.pickupAtPlayerTile();
+  if (!state.levelExited) player.handleMovement();
+
+  // Checked here and not at the end of the tick, like MMAZE.PAS:691. So with
+  // your energy at 0 you get one last chance to heal or reach a potion, and
+  // dying on the exit tile is still dying.
+  if (state.pEnergy < 1) {
+    state.pEnergy = 0;
+    state.levelExited = false;
+    state.gameOver = true;
+    audio.playSnd('argh');      // MMAZE.PAS:897
+    return;
+  }
   if (state.levelExited) return;
 
-  player.handleMovement();
   combat.handleSpellCast();
   combat.moveSpell();
   combat.monsterInteractions();
@@ -168,12 +186,6 @@ export function update() {
   regenAndDecay();
   modes.tryEnter();           // heal/mana/map/lookAhead/F-keys
 
-  if (state.pEnergy < 1) {
-    state.pEnergy = 0;
-    state.gameOver = true;
-  }
-
-  input.consumeLastPress();
   state.tickCount++;
 }
 

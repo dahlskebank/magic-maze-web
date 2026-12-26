@@ -11,7 +11,7 @@
 console.log('[flow.js] loaded');
 
 import * as input from './input.js';
-import { state } from './engine.js';
+import { state, applyLevel } from './engine.js';
 
 // --- title menu ---------------------------------------------------------
 
@@ -37,7 +37,7 @@ export function enterTitle() {
 }
 
 // Single dispatcher called by engine.update() when state.mode is one of the
-// flow modes. Per-tick clearing of lastPress matches modes.js conventions.
+// flow modes.
 export function update() {
   switch (state.mode) {
     case 'title':           updateTitle();          break;
@@ -45,8 +45,8 @@ export function update() {
     case 'transition':      updateTransition();     break;
     case 'endSequence':     updateEndSequence();    break;
     case 'gameOverScreen':  updateGameOverScreen(); break;
+    case 'goodbye':         updateGoodbye();        break;
   }
-  input.consumeLastPress();
 }
 
 // Frame-rate driven (rAF) advancement for time-based phases. main.js calls
@@ -67,7 +67,7 @@ function updateTitle() {
     state.titleCursor++;
   } else if (last === 'confirm' || last === 'yes' || last === 'cast') {
     titleSelect(state.titleCursor);
-  } else if (last === 'cancel' || last === 'quit' || last === 'no') {
+  } else if (last === 'cancel' || last === 'quit' || last === 'quit_q') {
     state.titleCursor = 3;     // "Quit" — Pascal jumps focus on Esc/Q
   }
 }
@@ -78,7 +78,7 @@ function titleSelect(idx) {
     case 0: if (hooks.newGame) hooks.newGame(); break;
     case 1: if (hooks.restore) hooks.restore(); break;
     case 2: state.mode = 'trainingSelect'; state.trainCursor = 0; break;
-    case 3: if (hooks.quit) hooks.quit(); break;
+    case 3: state.mode = 'goodbye'; break;
   }
 }
 
@@ -94,34 +94,26 @@ function updateTrainingSelect() {
   } else if (last === 'confirm' || last === 'yes' || last === 'cast') {
     const hooks = state.flowHooks || {};
     if (hooks.train) hooks.train(state.trainCursor + 1);
-  } else if (last === 'cancel' || last === 'quit' || last === 'no') {
+  } else if (last === 'cancel' || last === 'quit' || last === 'quit_q') {
     enterTitle();
   }
 }
 
 // --- level transition ---------------------------------------------------
 
-// Called by main.js once it has the next level loaded (or at least scheduled).
-export function startTransition(levelIndex, levelName, isVictory) {
+// Shows "Entering level N" and its name, then starts the level. The original
+// does this for every load: new game, next level, restart and saved game.
+// fadeFrom is the screen to fade out from ('title', 'trainingSelect', 'play').
+export function startTransition(level, score, fadeFrom) {
   state.mode = 'transition';
   state.transition = {
-    phase: 'fadeOut1',
+    phase: 'fadeOut1',          // → 'show' → 'fadeOut2' → 'fadeIn'
     phaseStartMs: performance.now(),
     progress: 0,
-    levelIndex,
-    levelName: levelName || '',
-    nextLevelLoaded: false,
-    nextLevel: null,
-    isVictory: !!isVictory,
+    level,
+    score,
+    fadeFrom,
   };
-  state.levelExited = false;
-}
-
-export function transitionLevelLoaded(level) {
-  if (!state.transition) return;
-  state.transition.nextLevelLoaded = true;
-  state.transition.nextLevel = level;
-  state.transition.levelName = level.name;
 }
 
 function updateTransition() {
@@ -144,10 +136,7 @@ function stepTransition(nowMs) {
   switch (t.phase) {
     case 'fadeOut1':
       t.progress = Math.min(1, elapsed / FADE_OUT_1_MS);
-      // Wait for the next level's data before revealing the info screen, so
-      // the level name shows up correctly. JSON fetch usually beats the fade
-      // anyway, but on a cold connection this stalls fade-at-black until load.
-      if (t.progress >= 1 && t.nextLevelLoaded) {
+      if (t.progress >= 1) {
         t.phase = 'show';
         t.phaseStartMs = nowMs;
         t.progress = 0;
@@ -158,9 +147,9 @@ function stepTransition(nowMs) {
       break;
     case 'fadeOut2':
       t.progress = Math.min(1, elapsed / FADE_OUT_2_MS);
-      if (t.progress >= 1 && t.nextLevelLoaded) {
-        const hooks = state.flowHooks || {};
-        if (hooks.applyLoadedLevel) hooks.applyLoadedLevel(t.nextLevel);
+      if (t.progress >= 1) {
+        state.score = t.score;
+        applyLevel(t.level);
         t.phase = 'fadeIn';
         t.phaseStartMs = nowMs;
         t.progress = 0;
@@ -245,7 +234,7 @@ function updateEndSequence() {
       state.endSeq.scrollY = 0;
     }
   } else if (state.endSeq.phase === 'credits') {
-    if (last === 'cancel' || last === 'quit' || last === 'no'
+    if (last === 'cancel' || last === 'quit' || last === 'quit_q'
         || last === 'confirm' || last === 'yes') {
       finishEndSequence();
     }
@@ -283,4 +272,22 @@ function updateGameOverScreen() {
   if (input.getLastPress()) {
     enterTitle();
   }
+}
+
+// --- goodbye screen -----------------------------------------------------
+
+// A web page can't close itself, so "Quit" shows what the DOS version printed
+// on its way out (MMAZE.PAS:1346-1347). Any key returns to the title.
+export function getGoodbyeLines() {
+  return [
+    'Thank you for playing',
+    '--++** MAGIC MAZE **++--',
+    '',
+    `You scored ${state.score} points`,
+    'on the last game!!!',
+  ];
+}
+
+function updateGoodbye() {
+  if (input.getLastPress()) enterTitle();
 }

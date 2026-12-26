@@ -61,11 +61,7 @@ export function playSnd(name) {
   src.start();
 }
 
-export function isSoundOn() { return soundOn; }
-export function setSoundOn(on) { soundOn = !!on; }
 export function toggleSound() { soundOn = !soundOn; }
-
-export function getVolume() { return volume; }
 
 export function incVolume() {
   volume = Math.min(VOLUME_MAX, volume + VOLUME_STEP);
