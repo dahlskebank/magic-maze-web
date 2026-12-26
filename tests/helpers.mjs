@@ -1,7 +1,8 @@
 // helpers.mjs: runs the real game modules in Node with a minimal fake browser.
 //
 // Only the outside world is faked: the keyboard events, localStorage, fetch
-// (reads from disk) and Web Audio (records which sample was played). All game
+// (reads from disk), Web Audio (records which sample was played) and the canvas
+// (records where letters and frames are drawn). All game
 // code under js/ is the code the site serves.
 
 import { readFile } from 'node:fs/promises';
@@ -54,6 +55,25 @@ window.AudioContext = class {
   }
 };
 
+// Images and canvases without pixels. A letter is the only thing the game copies
+// in 8x16 pieces, so that is how the recorder recognises one.
+globalThis.Image = class { width = 320; height = 200; async decode() {} };
+
+export const drawn = { letters: [], frames: [] };
+export function fakeCanvas() {
+  const ctx = {
+    fillRect() {}, putImageData() {}, beginPath() {}, moveTo() {}, lineTo() {}, stroke() {},
+    fillText() { throw new Error('text drawn with a system font'); },
+    createImageData: (w, h) => ({ data: new Uint8ClampedArray(w * h * 4) }),
+    strokeRect: (x, y, w, h) => { drawn.frames.push({ x, y, w, h }); },
+    drawImage: (img, ...a) => {
+      if (a[2] === 8 && a[3] === 16) drawn.letters.push({ x: a[4], y: a[5] });
+    },
+  };
+  return { width: 0, height: 0, getContext: () => ctx };
+}
+globalThis.document = { createElement: fakeCanvas };
+
 // --- the game -----------------------------------------------------------
 
 const log = console.log;
@@ -65,11 +85,14 @@ export const flow   = await import('../js/flow.js');
 export const game   = await import('../js/game.js');
 export const audio  = await import('../js/audio.js');
 export const modes  = await import('../js/modes.js');
+export const render = await import('../js/render.js');
+const assets = await import('../js/assets.js');
 export const state  = engine.state;
 console.log = log;
 
 input.attach();
-await game.load();
+await Promise.all([game.load(), assets.load()]);
+render.init(fakeCanvas());
 audio.unlockOnGesture();
 await new Promise((resolve) => setTimeout(resolve, 50));   // let the samples "decode"
 
@@ -96,6 +119,14 @@ export function passLevelIntro() {
   clock += 5000;
   wait(); wait();
   if (state.mode !== 'play') throw new Error(`intro did not finish, mode is ${state.mode}`);
+}
+
+// Draws the current screen and returns what was drawn.
+export function draw() {
+  drawn.letters.length = 0;
+  drawn.frames.length = 0;
+  render.draw(state);
+  return drawn;
 }
 
 // A clean start on the given level, with no monsters unless asked for.

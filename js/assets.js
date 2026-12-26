@@ -20,6 +20,7 @@ const state = {
   backImage: null,   // HTMLImageElement of back.png (in-game UI chrome)
   titleImage: null,  // HTMLImageElement of title.png (main menu background)
   endImage: null,    // HTMLImageElement of end.png (LuciPer end sequence)
+  fontImage: null,   // HTMLImageElement of vga8x16.png (see font.js)
 };
 
 async function loadImage(src) {
@@ -34,11 +35,12 @@ export async function load() {
   if (!metaResp.ok) throw new Error(`sprites.json: ${metaResp.status}`);
   state.meta = await metaResp.json();
 
-  [state.image, state.backImage, state.titleImage, state.endImage] = await Promise.all([
+  [state.image, state.backImage, state.titleImage, state.endImage, state.fontImage] = await Promise.all([
     loadImage('./assets/sprites.png'),
     loadImage('./assets/back.png'),
     loadImage('./assets/title.png'),
     loadImage('./assets/end.png'),
+    loadImage('./assets/vga8x16.png'),
   ]);
 
   return state;
@@ -49,6 +51,7 @@ export function image() { return state.image; }
 export function backImage() { return state.backImage; }
 export function titleImage() { return state.titleImage; }
 export function endImage() { return state.endImage; }
+export function fontImage() { return state.fontImage; }
 
 // Look up an RGB triple from the original VGA palette. Used for HUD widgets
 // (life/mana bars, text) so colours match the Pascal source exactly.

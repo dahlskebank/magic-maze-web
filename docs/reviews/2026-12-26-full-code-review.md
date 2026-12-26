@@ -3,10 +3,8 @@
 Scope: everything in the repo at commit `0ab0e76`, checked against `reference/MMAZE.PAS`.
 The live site serves the same JavaScript, CSS and HTML as this commit.
 
-> **Status:** 1 to 18 and 20 to 22 are fixed on the branch `review-fixes`, with tests for the
-> game rules in `tests/`. Number 19 (the text font) is open: it only affects Android, where the
-> game can't be played yet, and fixing it changes how all text looks. Decide it together with
-> the phone version. The original used the PC's built-in 8x16 VGA font.
+> **Status:** all 23 are fixed, with tests in `tests/`. For number 19 the game now draws all text
+> in the IBM VGA 8x16 font, the one the original used, so it looks the same on every device.
 > Line numbers below refer to the reviewed commit, not to the fixed code.
 
 **How findings were checked**
@@ -103,7 +101,7 @@ block them.
 | 20 | No favicon, web manifest or Open Graph tags. | `index.html` | Read |
 | 21 | Unused code: `mapPixelKind` and the `MAP_*` constants, `isSoundOn`, `setSoundOn`, `getVolume`, `isVictory`, `cycle_2nd`. | `js/` | Read |
 | 22 | No tests. The Node simulation used here could become a small `node --test` file without dependencies. | | |
-| 23 | Found while testing the fixes, still open: "press any key" under GAME OVER is grey on grey and hard to read on light walls. | `js/render.js` `drawGameOverBanner` | Seen in Chrome |
+| 23 | Found while testing the fixes: "press any key" under GAME OVER is grey on grey and hard to read on light walls. | `js/render.js` `drawGameOverBanner` | Seen in Chrome |
 
 ## What matters for a phone version
 

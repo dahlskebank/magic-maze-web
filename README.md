@@ -105,6 +105,7 @@ magic-maze-web/
 │   ├── save.js               The save slot (localStorage)
 │   ├── flow.js               Title screen, level transitions, end sequence
 │   ├── render.js             Canvas drawing for every mode
+│   ├── font.js               Text in the IBM VGA 8x16 font, pixel by pixel
 │   ├── input.js              Keyboard handler with isPressed() / lastPress
 │   ├── audio.js              Web Audio: SFX playback, gesture-gated context
 │   ├── levels.js             Level loading, monster extraction, tile accessor
@@ -114,6 +115,7 @@ magic-maze-web/
 ├── tests/                 Automated tests of the game rules (Node, no dependencies)
 ├── tools/
 │   ├── extract_assets.py     Reproducible asset extraction from the 1996 game
+│   ├── make_font.py          Builds the font picture from the IBM VGA font
 │   └── make_icons.py         Builds the favicon, app icons and share image
 ├── docs/                  Code reviews
 ├── reference/             Source-of-truth archive
@@ -125,7 +127,8 @@ magic-maze-web/
 │   ├── mm_src.zip               Original DOS source archive
 │   ├── mmaze.zip                Original DOS playable archive
 │   ├── magic_maze_assets.zip    Pre-extracted assets snapshot
-│   └── fraktur-modern.zip       Original font archive
+│   ├── fraktur-modern.zip       Original font archive
+│   └── ibm-vga-8x16.woff        IBM VGA font, source of assets/vga8x16.png
 ├── IDEAS.md               Future enhancements (not yet implemented)
 ├── LICENSE                MIT
 └── README.md              This file
@@ -226,6 +229,10 @@ assistant.
 
 **Debian packaging of the Ruby port:** Joe Nahmias, Petter Reinholdtsen.
 
+**Game font:** IBM VGA 8x16 by [VileR](https://int10h.org), from The Ultimate
+Oldschool PC Font Pack ([CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/)).
+The 1996 game used the font built into the PC's graphics card; this is that font.
+
 **Font:** Fraktur Modern by Robert Pfeffer (free), as used in the Ruby port.
 
 ---
@@ -259,7 +266,9 @@ The original Turbo Pascal source under [reference/](./reference/) (MMAZE.PAS,
 MMMAPED.PAS) retains Kent's original freeware terms. The Ruby port is
 dual-licensed under GPL v2 / Ruby's license. The Fraktur Modern font
 ([assets/fraktmod.ttf](./assets/fraktmod.ttf)) ships under its own license —
-see [assets/license.txt](./assets/license.txt). This web port is released
+see [assets/license.txt](./assets/license.txt). The IBM VGA font
+([assets/vga8x16.png](./assets/vga8x16.png)) is CC BY-SA 4.0, not MIT — see
+[assets/vga8x16-license.txt](./assets/vga8x16-license.txt). This web port is released
 under MIT with Kent's blessing — he gave the green light to do "whatever I
 wanted" with it.
 

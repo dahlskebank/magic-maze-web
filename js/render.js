@@ -21,6 +21,7 @@ import {
   drawSprite, bgSheetIndex, fgSheetIndex,
   backImage, titleImage, endImage, paletteColor, meta, MAX_SPR,
 } from './assets.js';
+import { drawText, drawCentred, drawRight } from './font.js';
 import { tickMsRef, TICK_MS_DEFAULT, TICK_MS_MIN, TICK_MS_MAX } from './modes.js';
 import { TITLE_ITEMS, getCredits, getGoodbyeLines } from './flow.js';
 
@@ -45,7 +46,7 @@ const NOTICE_X = 248, NOTICE_Y = 120;        // empty part of the panel
 const MAP_OX = 32, MAP_OY = 32, MAP_W = 128;
 
 // Title menu layout (MMAZE.PAS:1147-1148).
-const MENU_LX = 80, MENU_RX = 240, MENU_TY = 68;
+const MENU_LX = 80, MENU_RX = 240, MENU_TY = 68, MENU_BY = 135;
 
 // End-sequence credit colour keys → palette indices.
 const CREDIT_COLORS = { 'K': 255, 'R': 20, 'G': 30, 'B': 40, '.': 0 };
@@ -55,7 +56,6 @@ let ctx = null;
 export function init(canvas) {
   ctx = canvas.getContext('2d');
   ctx.imageSmoothingEnabled = false;
-  ctx.textBaseline = 'top';
 }
 
 export function draw(state) {
@@ -244,29 +244,18 @@ function drawBars(state) {
 function drawScore(state) {
   ctx.fillStyle = '#000';
   ctx.fillRect(SCORE_X, SCORE_Y, SCORE_W, SCORE_H);
-  ctx.fillStyle = '#fff';
-  ctx.font = 'bold 12px "Lucida Console", Consolas, monospace';
-  ctx.textAlign = 'right';
-  ctx.fillText(String(state.score), SCORE_X + SCORE_W - 2, SCORE_Y + 1);
-  ctx.textAlign = 'start';
+  drawRight(ctx, String(state.score), SCORE_X + SCORE_W - 2, SCORE_Y, '#fff');
 }
 
 function drawTrainingLabel() {
-  ctx.font = 'bold 13px "Lucida Console", Consolas, monospace';
-  ctx.fillStyle = '#000';
-  ctx.fillText('TRAINING!', TRAINING_X + 2, TRAINING_Y + 2);
-  ctx.fillStyle = paletteColor(9);
-  ctx.fillText('TRAINING!', TRAINING_X, TRAINING_Y);
+  drawText(ctx, 'TRAINING!', TRAINING_X + 2, TRAINING_Y + 2, '#000');
+  drawText(ctx, 'TRAINING!', TRAINING_X, TRAINING_Y, paletteColor(9));
 }
 
 // Short message beside the maze, e.g. "Game saved".
 function drawNotice(state) {
   if (!state.notice || performance.now() > state.notice.untilMs) return;
-  ctx.fillStyle = paletteColor(10);
-  ctx.font = 'bold 11px "Lucida Console", Consolas, monospace';
-  ctx.textAlign = 'center';
-  ctx.fillText(state.notice.text, NOTICE_X, NOTICE_Y);
-  ctx.textAlign = 'start';
+  drawCentred(ctx, state.notice.text, NOTICE_X, NOTICE_Y, paletteColor(10));
 }
 
 // --- title screen + menu ------------------------------------------------
@@ -280,27 +269,23 @@ function drawTitleScreen(state) {
 }
 
 function drawTitleMenu(cursor) {
-  const lowerY = MENU_TY + 4 * 16;
+  // Pascal boxes include their last pixel, hence the + 1.
+  const w = MENU_RX - MENU_LX + 1, h = MENU_BY - MENU_TY + 1;
   ctx.fillStyle = '#000';
-  ctx.fillRect(MENU_LX, MENU_TY, MENU_RX - MENU_LX, lowerY - MENU_TY);
+  ctx.fillRect(MENU_LX, MENU_TY, w, h);
   ctx.strokeStyle = paletteColor(7);
   ctx.lineWidth = 1;
-  ctx.strokeRect(MENU_LX + 0.5, MENU_TY + 0.5,
-                 MENU_RX - MENU_LX - 1, lowerY - MENU_TY - 1);
+  ctx.strokeRect(MENU_LX + 0.5, MENU_TY + 0.5, w - 1, h - 1);
 
-  ctx.fillStyle = paletteColor(9);
-  ctx.font = 'bold 11px "Lucida Console", Consolas, monospace';
-  ctx.textAlign = 'center';
   for (let i = 0; i < TITLE_ITEMS.length; i++) {
-    ctx.fillText(TITLE_ITEMS[i], (MENU_LX + MENU_RX) / 2, MENU_TY + i * 16 + 2);
+    drawCentred(ctx, TITLE_ITEMS[i], (MENU_LX + MENU_RX) / 2, MENU_TY + i * 16 + 2, paletteColor(9));
   }
-  ctx.textAlign = 'start';
 
   // Highlight current cursor — accent rectangle.
   ctx.strokeStyle = paletteColor(10);
   ctx.lineWidth = 1;
   ctx.strokeRect(MENU_LX + 2.5, MENU_TY + cursor * 16 + 2.5,
-                 MENU_RX - MENU_LX - 5, 14);
+                 MENU_RX - MENU_LX - 4, 15);
 }
 
 // --- training selector --------------------------------------------------
@@ -311,29 +296,24 @@ function drawTrainingSelect(state) {
   if (img) ctx.drawImage(img, 0, 0);
   else { ctx.fillStyle = '#000'; ctx.fillRect(0, 0, 320, 200); }
 
+  // The longest name is 37 letters, 296 pixels, so there is no room for the
+  // number beside it. The heading shows the number of the selected level.
   const list = state.levelList || [];
-  const lineH = 14;
-  const cx = 160, top = 30;
-
-  ctx.fillStyle = 'rgba(0,0,0,0.85)';
-  ctx.fillRect(40, top - 6, 240, list.length * lineH + 18);
+  const x = 6, y = 4, w = 308, h = 192, headH = 20;
+  ctx.fillStyle = '#000';
+  ctx.fillRect(x, y, w, h);
   ctx.strokeStyle = paletteColor(7);
   ctx.lineWidth = 1;
-  ctx.strokeRect(40.5, top - 5.5, 239, list.length * lineH + 17);
+  ctx.strokeRect(x + 0.5, y + 0.5, w - 1, h - 1);
+  ctx.beginPath();
+  ctx.moveTo(x, y + headH + 0.5); ctx.lineTo(x + w, y + headH + 0.5);
+  ctx.stroke();
 
-  ctx.fillStyle = paletteColor(9);
-  ctx.font = 'bold 10px "Lucida Console", Consolas, monospace';
-  ctx.textAlign = 'center';
-  ctx.fillText('TRAIN — pick a level', cx, top - 3);
-
-  ctx.font = '10px "Lucida Console", Consolas, monospace';
+  drawCentred(ctx, `Train level ${state.trainCursor + 1}`, 160, y + 2, paletteColor(9));
   for (let i = 0; i < list.length; i++) {
-    const sel = i === state.trainCursor;
-    ctx.fillStyle = sel ? paletteColor(10) : paletteColor(7);
-    const num = String(list[i].index).padStart(2, '0');
-    ctx.fillText(`${num}: ${list[i].name}`, cx, top + 12 + i * lineH);
+    const color = paletteColor(i === state.trainCursor ? 10 : 7);
+    drawCentred(ctx, list[i].name, 160, y + 26 + i * 16, color);
   }
-  ctx.textAlign = 'start';
 }
 
 // --- level transition ---------------------------------------------------
@@ -368,19 +348,9 @@ function drawTransitionInfo(t) {
   ctx.fillRect(0, 0, 320, 200);
 
   const lvlText = `Entering level ${String(t.level.index).padStart(2, '0')}`;
-  ctx.fillStyle = paletteColor(8);
-  ctx.font = 'bold 12px "Lucida Console", Consolas, monospace';
-  ctx.textAlign = 'center';
-  ctx.fillText(lvlText, 160, 80);
-  if (t.level.name) {
-    ctx.fillStyle = paletteColor(9);
-    ctx.font = '11px "Lucida Console", Consolas, monospace';
-    ctx.fillText(t.level.name, 160, 100);
-  }
-  ctx.fillStyle = paletteColor(7);
-  ctx.font = '9px "Lucida Console", Consolas, monospace';
-  ctx.fillText('press any key', 160, 140);
-  ctx.textAlign = 'start';
+  drawCentred(ctx, lvlText, 160, 80, paletteColor(8));
+  drawCentred(ctx, t.level.name, 160, 100, paletteColor(9));
+  drawCentred(ctx, 'press any key', 160, 140, paletteColor(7));
 }
 
 function drawFadeOverlay(alpha) {
@@ -398,19 +368,14 @@ function drawEndSequence(state) {
     const img = endImage();
     if (img) ctx.drawImage(img, 0, 0);
     else { ctx.fillStyle = '#000'; ctx.fillRect(0, 0, 320, 200); }
-    // Pulse a "Good Bye!" line — Pascal does palette-cycling here; we just
-    // draw the title text in stable colours.
-    ctx.fillStyle = paletteColor(235);
-    ctx.font = 'bold 14px "Lucida Console", Consolas, monospace';
-    ctx.textAlign = 'center';
-    ctx.fillText('Good Bye!', 160, 4);
+    // Colours 230 and 235 of the end picture's own palette (MMAZE.PAS:961-962).
+    // The original cycles these colours; here they stand still.
+    drawCentred(ctx, 'Good Bye!', 161, 2, 'rgb(51,0,0)');
+    drawCentred(ctx, 'Good Bye!', 160, 1, 'rgb(91,0,0)');
     const elapsed = performance.now() - state.endSeq.phaseStartMs;
     if (elapsed >= 1500) {
-      ctx.fillStyle = paletteColor(7);
-      ctx.font = '9px "Lucida Console", Consolas, monospace';
-      ctx.fillText('press any key', 160, 188);
+      drawCentred(ctx, 'press any key', 160, 184, paletteColor(10));
     }
-    ctx.textAlign = 'start';
   } else {
     drawCredits(state);
   }
@@ -425,17 +390,14 @@ function drawCredits(state) {
   const baseY = 200;     // first line starts off the bottom edge
   const scrollY = state.endSeq.scrollY;
 
-  ctx.font = 'bold 11px "Lucida Console", Consolas, monospace';
-  ctx.textAlign = 'center';
   for (let i = 0; i < credits.length; i++) {
-    const y = baseY + i * lineH - scrollY;
+    // Whole pixels only, or the letters get smoothed.
+    const y = baseY + i * lineH - Math.round(scrollY);
     if (y < -lineH || y > 200) continue;
     const [colorKey, text] = credits[i];
     if (text === '') continue;
-    ctx.fillStyle = paletteColor(CREDIT_COLORS[colorKey] ?? 7);
-    ctx.fillText(text, 160, y);
+    drawCentred(ctx, text, 160, y, paletteColor(CREDIT_COLORS[colorKey] ?? 7));
   }
-  ctx.textAlign = 'start';
 }
 
 // --- goodbye ------------------------------------------------------------
@@ -444,13 +406,8 @@ function drawGoodbye() {
   ctx.fillStyle = '#000';
   ctx.fillRect(0, 0, 320, 200);
 
-  ctx.fillStyle = paletteColor(7);
-  ctx.font = '11px "Lucida Console", Consolas, monospace';
-  ctx.textAlign = 'center';
-  getGoodbyeLines().forEach((line, i) => ctx.fillText(line, 160, 50 + i * 16));
-  ctx.font = '9px "Lucida Console", Consolas, monospace';
-  ctx.fillText('press any key', 160, 160);
-  ctx.textAlign = 'start';
+  getGoodbyeLines().forEach((line, i) => drawCentred(ctx, line, 160, 50 + i * 16, paletteColor(7)));
+  drawCentred(ctx, 'press any key', 160, 160, paletteColor(7));
 }
 
 // --- modal + help -------------------------------------------------------
@@ -463,31 +420,26 @@ function drawConfirm(modal) {
   ctx.lineWidth = 1;
   ctx.strokeRect(x + 0.5, y + 0.5, w - 1, h - 1);
 
-  ctx.fillStyle = paletteColor(8);
-  ctx.font = 'bold 10px "Lucida Console", Consolas, monospace';
-  ctx.textAlign = 'center';
-  ctx.fillText('Do you want to', x + w / 2, y + 12);
-  ctx.fillText(modal.text,        x + w / 2, y + 36);
-  ctx.fillText('???',             x + w / 2, y + 60);
-  ctx.fillText('[Y]es or [N]o?',  x + w / 2, y + 80);
-  ctx.textAlign = 'start';
+  // Positions from SureYN (MMAZE.PAS:343-346).
+  const color = paletteColor(8);
+  drawText(ctx, 'Do you want to', x + 23, y + 8, color);
+  drawCentred(ctx, modal.text, x + 82, y + 28, color);
+  drawText(ctx, '???', x + 67, y + 48, color);
+  drawText(ctx, '([Y]es or [N]o?)', x + 15, y + 70, color);
 }
 
 function drawHelpScreen() {
   ctx.fillStyle = '#000';
   ctx.fillRect(0, 0, 320, 200);
 
-  ctx.fillStyle = paletteColor(9);
-  ctx.font = 'bold 11px "Lucida Console", Consolas, monospace';
-  ctx.fillText(' Magic Maze HELP! (Esc returns to game)', 0, 0);
+  drawText(ctx, ' Magic Maze HELP! (Esc returns to game)', 0, 0, paletteColor(9));
   ctx.strokeStyle = paletteColor(9);
   ctx.lineWidth = 1;
   ctx.beginPath();
   ctx.moveTo(0, 14.5); ctx.lineTo(319, 14.5);
   ctx.stroke();
 
-  ctx.fillStyle = paletteColor(7);
-  ctx.font = '11px "Lucida Console", Consolas, monospace';
+  const color = paletteColor(7);
   const lines = [
     'Arrow keys move the old dude.',
     '',
@@ -502,11 +454,11 @@ function drawHelpScreen() {
     '[PgUp]/[PgDn]: Tune Volume',
   ];
   for (let i = 0; i < lines.length; i++) {
-    ctx.fillText(lines[i], 0, (i + 1) * 14 + 1);
+    drawText(ctx, lines[i], 0, (i + 1) * 14 + 1, color);
   }
 
-  ctx.fillText('Speed:', 0, 180);
-  ctx.fillText('Adjust with +/-', 180, 180);
+  drawText(ctx, 'Speed:', 0, 180, color);
+  drawText(ctx, 'Adjust with +/-', 180, 180, color);
 
   drawSpeedSlider();
 }
@@ -530,22 +482,14 @@ function drawSpeedSlider() {
 
 function drawBanner(text, color) {
   ctx.fillStyle = 'rgba(0,0,0,0.75)';
-  ctx.fillRect(20, 80, 152, 32);
-  ctx.fillStyle = color;
-  ctx.font = 'bold 16px monospace';
-  ctx.textAlign = 'center';
-  ctx.fillText(text, 96, 90);
-  ctx.textAlign = 'start';
+  ctx.fillRect(20, 74, 152, 44);
+  drawCentred(ctx, text, 96, 80, color);
 }
 
 function drawGameOverBanner(state) {
   drawBanner('GAME OVER', paletteColor(20));
   if (state.mode === 'gameOverScreen'
       && performance.now() - state.gameOverStartMs >= 1000) {
-    ctx.fillStyle = paletteColor(7);
-    ctx.font = '9px "Lucida Console", Consolas, monospace';
-    ctx.textAlign = 'center';
-    ctx.fillText('press any key', 96, 116);
-    ctx.textAlign = 'start';
+    drawCentred(ctx, 'press any key', 96, 98, paletteColor(9));
   }
 }

@@ -1,0 +1,11 @@
+IBM VGA 8x16
+
+vga8x16.png is made from "WebPlus IBM VGA 8x16" version 2.2-2020-11 by VileR,
+part of The Ultimate Oldschool PC Font Pack: https://int10h.org
+
+Licence: Creative Commons Attribution-ShareAlike 4.0 International (CC BY-SA 4.0)
+https://creativecommons.org/licenses/by-sa/4.0/
+
+Changes: the characters 32 to 126 were converted from the outline font back to
+an 8x16 pixel image by tools/make_font.py. The picture is shared under the same
+licence. The unchanged font is in reference/ibm-vga-8x16.woff.
