@@ -92,13 +92,17 @@ The repo contains:
 ```
 magic-maze-web/
 ├── index.html            Entry point
+├── .htaccess             Browser caching rules (Apache)
+├── site.webmanifest      Name and icons, for installing it as an app
 ├── style.css             Page chrome + Fraktur Modern @font-face + canvas scaling
 ├── js/                   Game code — vanilla ES modules, no build step
 │   ├── main.js               Bootstrap, asset loading, fixed-tick frame loop
+│   ├── game.js               Starting, finishing, restarting and loading levels
 │   ├── engine.js             State, lifecycle, per-tick orchestrator
 │   ├── player.js             Pickup + arrow movement (door unlock)
 │   ├── combat.js             Attack spells + monster AI
 │   ├── modes.js              Heal/Mana/Map/Look-ahead/Help/Confirm modes
+│   ├── save.js               The save slot (localStorage)
 │   ├── flow.js               Title screen, level transitions, end sequence
 │   ├── render.js             Canvas drawing for every mode
 │   ├── input.js              Keyboard handler with isPressed() / lastPress
@@ -107,8 +111,11 @@ magic-maze-web/
 │   └── assets.js             Sprite sheet, palette, image loading
 ├── assets/                Game art and sound (extracted from 1996 originals)
 ├── levels/                Ten levels, parsed from MM_MAP.001..010
+├── tests/                 Automated tests of the game rules (Node, no dependencies)
 ├── tools/
-│   └── extract_assets.py     Reproducible asset extraction from the 1996 game
+│   ├── extract_assets.py     Reproducible asset extraction from the 1996 game
+│   └── make_icons.py         Builds the favicon, app icons and share image
+├── docs/                  Code reviews
 ├── reference/             Source-of-truth archive
 │   ├── MMAZE.PAS                Kent's original Turbo Pascal source (1996)
 │   ├── MMMAPED.PAS              The map editor source
@@ -140,7 +147,14 @@ If you want to verify the assets match the original game, the source archives
 ship with this repo under `reference/mm_src.zip` and `reference/mmaze.zip`,
 and are also available from
 [Kent's PVV page](https://www.pvv.ntnu.no/~kentda/ancient/geocities/coding/mmaze/).
-Extract them next to the script and re-run it.
+
+The script reads the archive directly, so there is nothing to unpack:
+
+```sh
+pip install pillow
+python tools/extract_assets.py              # overwrites assets/ and levels/
+python tools/extract_assets.py _temp/check  # writes there instead, to compare
+```
 
 ---
 
@@ -149,7 +163,7 @@ Extract them next to the script and re-run it.
 | Action | Key |
 |---|---|
 | Move / turn | Arrow keys |
-| Cast spell | Ctrl |
+| Cast spell | Ctrl or Space |
 | Cycle attack spell | Alt |
 | Heal | H (hold — drains mana) |
 | Summon mana | N (hold — drains energy) |
@@ -164,6 +178,10 @@ Extract them next to the script and re-run it.
 | Quit | F10 / Alt+Q |
 | Cancel modal / dismiss | Esc |
 | Confirm Yes / No | Y / N |
+| Game speed | + / - on the help screen |
+
+Space is the safer fire key. Ctrl is the original one, but Chrome reserves some
+combinations: holding Ctrl and pressing N (summon mana) opens a new window.
 
 Touch controls for mobile are planned for a future iteration.
 
@@ -182,6 +200,12 @@ python3 -m http.server 8000
 
 A local HTTP server is needed because ES modules don't load over `file://` in
 most browsers.
+
+To run the tests (Node 22 or newer):
+
+```sh
+node --test
+```
 
 ---
 

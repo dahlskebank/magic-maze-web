@@ -1,0 +1,22 @@
+# Caching. Without these rules browsers guess how long to keep a file, and after
+# an update a visitor can end up with a mix of old and new game files.
+#
+# Code and levels: "0 seconds" means the browser keeps its copy but asks the
+# server every time if it changed (a tiny 304 answer if not).
+# The art and sounds come from 1996 and don't change: a month.
+<IfModule mod_mime.c>
+	AddType application/manifest+json .webmanifest
+</IfModule>
+<IfModule mod_expires.c>
+	ExpiresActive On
+	ExpiresByType text/html "access plus 0 seconds"
+	ExpiresByType text/css "access plus 0 seconds"
+	ExpiresByType application/javascript "access plus 0 seconds"
+	ExpiresByType text/javascript "access plus 0 seconds"
+	ExpiresByType application/json "access plus 0 seconds"
+	ExpiresByType application/manifest+json "access plus 0 seconds"
+	ExpiresByType image/png "access plus 1 month"
+	ExpiresByType audio/wav "access plus 1 month"
+	ExpiresByType audio/x-wav "access plus 1 month"
+	ExpiresByType font/ttf "access plus 1 month"
+</IfModule>
