@@ -233,7 +233,7 @@ assistant.
 Oldschool PC Font Pack ([CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/)).
 The 1996 game used the font built into the PC's graphics card; this is that font.
 
-**Font:** Fraktur Modern by Robert Pfeffer (free), as used in the Ruby port.
+**Font:** Fraktur Modern by Matthew Welch (free), as used in the Ruby port.
 
 ---
 
