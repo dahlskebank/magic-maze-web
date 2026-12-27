@@ -76,12 +76,14 @@ export const state = {
   levelExited: false,
   gameWon: false,
   // M4 — non-play modes (see modes.js):
-  mode: 'title',       // 'title' | 'play' | 'healing' | 'mana' | 'map' | 'lookAhead' | 'help' | 'confirm' | 'transition' | 'trainingSelect' | 'endSequence' | 'gameOverScreen' | 'goodbye'
+  mode: 'title',       // 'title' | 'play' | 'healing' | 'mana' | 'map' | 'lookAhead' | 'help' | 'confirm' | 'transition' | 'trainingSelect' | 'endSequence' | 'gameOverScreen' | 'goodbye' | 'menu'
   modal: null,         // { text, onYes } when mode === 'confirm'
   lookAheadX: 0, lookAheadY: 0,
   checkpoint: { level: 1, score: 0 },   // restart/save baseline (set per level)
   goToLevelHook: null, // (level, score) => void, wired by game.js
   notice: null,        // { text, untilMs } — short message beside the maze
+  touch: false,        // true on a phone: other texts, buttons in dialogs
+  menuFrom: null,      // 'play' or 'title': where the phone menu returns to
   // M5 — flow / lifecycle:
   training: false,
   titleCursor: 0,
@@ -151,6 +153,8 @@ function runTick() {
     flow.update();
     return;
   }
+
+  if (state.mode === 'menu') { modes.updateMenu(); return; }
 
   if (!state.level || state.gameWon) return;
   if (state.gameOver) return;

@@ -66,13 +66,13 @@ function updateTitle() {
              && state.titleCursor < TITLE_ITEMS.length - 1) {
     state.titleCursor++;
   } else if (last === 'confirm' || last === 'yes' || last === 'cast') {
-    titleSelect(state.titleCursor);
+    chooseTitle(state.titleCursor);
   } else if (last === 'cancel' || last === 'quit' || last === 'quit_q') {
     state.titleCursor = 3;     // "Quit" — Pascal jumps focus on Esc/Q
   }
 }
 
-function titleSelect(idx) {
+export function chooseTitle(idx) {
   const hooks = state.flowHooks || {};
   switch (idx) {
     case 0: if (hooks.newGame) hooks.newGame(); break;
@@ -92,11 +92,15 @@ function updateTrainingSelect() {
   } else if ((last === 'down' || last === 'vol_down') && state.trainCursor < max) {
     state.trainCursor++;
   } else if (last === 'confirm' || last === 'yes' || last === 'cast') {
-    const hooks = state.flowHooks || {};
-    if (hooks.train) hooks.train(state.trainCursor + 1);
+    chooseTraining(state.trainCursor);
   } else if (last === 'cancel' || last === 'quit' || last === 'quit_q') {
     enterTitle();
   }
+}
+
+export function chooseTraining(idx) {
+  const hooks = state.flowHooks || {};
+  if (hooks.train) hooks.train(idx + 1);
 }
 
 // --- level transition ---------------------------------------------------

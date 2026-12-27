@@ -1,4 +1,4 @@
-// input.js — keyboard handler exposing two distinct concepts from the Pascal
+// input.js — keyboard (and phone buttons, see touch.js) exposing two distinct concepts from the Pascal
 // source:
 //
 //   isPressed(action) — "is this key down?" (Pascal Key[scXxx])
@@ -85,14 +85,29 @@ export function attach(firstGestureCb) {
     if (ev.repeat) return;
     if (ev.code === 'ControlLeft') ctrlDownAt = ev.timeStamp;
     if (ev.key === 'AltGraph') dropFakeCtrl(ev);
-    held.set(ev.code, actions);
-    for (const a of actions) tapped.add(a);
-    lastPress = actions[0];
+    press(ev.code, actions);
   });
   // Release by key, not by character: with Shift involved, a key can report
   // one character going down and another coming up.
-  window.addEventListener('keyup', (ev) => { held.delete(ev.code); });
-  window.addEventListener('blur', () => { held.clear(); tapped.clear(); });
+  window.addEventListener('keyup', (ev) => { release(ev.code); });
+  window.addEventListener('blur', releaseAll);
+}
+
+// A key or phone button goes down. `id` says which one, so that two of them
+// with the same action (Ctrl and Space) don't release each other. Pressing an
+// id that is already down replaces its actions: a thumb sliding over the arrows.
+export function press(id, actions) {
+  for (const a of held.get(id) || []) tapped.delete(a);
+  held.set(id, actions);
+  tap(actions);
+}
+export function release(id) { held.delete(id); }
+export function releaseAll() { held.clear(); tapped.clear(); }
+
+// Pressed and released at once.
+export function tap(actions) {
+  for (const a of actions) tapped.add(a);
+  lastPress = actions[0];
 }
 
 // Windows sends AltGr (right Alt on most European keyboards) as a left Ctrl

@@ -41,8 +41,15 @@ export const tickMsRef = { value: TICK_MS_DEFAULT };
 // Check lastPress + held keys for mode triggers. Called at the tail of the
 // normal play tick.
 export function tryEnter() {
-  const last = input.getLastPress();
+  // Quit: F10 alone, OR Alt+Q held together (MMAZE.PAS:875). Q alone does
+  // nothing during play.
+  const altQ = input.isPressed('cycle_spell') && input.isPressed('quit_q');
+  enter(altQ ? 'quit' : input.getLastPress());
+}
 
+// Leave play mode for the given action, if it is possible right now. The phone
+// menu calls this directly.
+export function enter(last) {
   // Heal & mana are held-key spells. The conditions match Pascal exactly:
   // heal needs PMana>2 AND PEnergy<97; mana needs PMana<97 AND PEnergy>20.
   // The first step happens right away, so a quick tap also counts.
@@ -84,11 +91,7 @@ export function tryEnter() {
     if (!state.training) openConfirm('save current game', () => saveGame());
     return;
   }
-  // Quit: F10 alone, OR Alt+Q held together (MMAZE.PAS:875). Q alone does
-  // nothing during play.
-  const f10Quit = last === 'quit';
-  const altQQuit = input.isPressed('cycle_spell') && input.isPressed('quit_q');
-  if (f10Quit || altQQuit) {
+  if (last === 'quit') {
     openConfirm('quit this game', () => flow.enterTitle());
     return;
   }
@@ -155,8 +158,8 @@ function updateLookAhead() {
 
 // Help screen: speed slider + cheat code (K+D held). Esc returns.
 function updateHelp() {
-  if (input.isPressed('speed_up')   && tickMsRef.value > TICK_MS_MIN) tickMsRef.value -= TICK_MS_STEP;
-  if (input.isPressed('speed_down') && tickMsRef.value < TICK_MS_MAX) tickMsRef.value += TICK_MS_STEP;
+  if (input.isPressed('speed_up'))   changeSpeed(-TICK_MS_STEP);
+  if (input.isPressed('speed_down')) changeSpeed(TICK_MS_STEP);
   if (input.isPressed('cheat_k') && input.isPressed('cheat_d')) {
     state.keys = [3, 3, 3];
     state.score = 0;
@@ -164,6 +167,11 @@ function updateHelp() {
     state.pEnergy = 100;
   }
   if (input.getLastPress() === 'cancel') state.mode = 'play';
+}
+
+// Fewer milliseconds per tick = a faster game.
+function changeSpeed(ms) {
+  tickMsRef.value = Math.max(TICK_MS_MIN, Math.min(TICK_MS_MAX, tickMsRef.value + ms));
 }
 
 // Yes/no confirmation dialog. Only N and Esc mean No, like SureYN in the
@@ -207,4 +215,70 @@ function loadGame() {
   if (!save) return;
   state.training = false;
   state.goToLevelHook(save.level, save.score);
+}
+
+// --- phone menu ---------------------------------------------------------
+//
+// What the F-keys, S, PgUp/PgDn and +/- do on a keyboard. The game stands still
+// while it is open. touch.js draws the buttons.
+
+// Screens the MENU button leads out of instead. There it says BACK.
+const LEAVABLE = ['trainingSelect', 'help', 'map', 'lookAhead', 'confirm'];
+
+export function menuLabel() { return LEAVABLE.includes(state.mode) ? 'BACK' : 'MENU'; }
+
+export function menuButton() {
+  if (state.mode === 'play' || state.mode === 'title') {
+    state.menuFrom = state.mode;
+    state.mode = 'menu';
+  } else {
+    input.tap(['cancel']);      // BACK, or "tap to continue"
+  }
+}
+
+// The back button or back swipe of the phone itself. False means: nothing to go
+// back to here, let the browser leave the page.
+export function phoneBack() {
+  if (state.mode === 'title') return false;
+  if (state.mode === 'menu') menuAction('resume');
+  else menuButton();
+  return true;
+}
+
+export function menuItems() {
+  const playing = state.menuFrom === 'play';
+  return [
+    { id: 'resume',  label: playing ? 'Resume' : 'Close', enabled: true },
+    { id: 'help',    label: 'Help',         enabled: playing },
+    { id: 'save',    label: 'Save game',    enabled: playing && !state.training },
+    { id: 'load',    label: 'Load game',    enabled: playing && readSave() !== null },
+    { id: 'restart', label: 'Restart',      enabled: playing },
+    { id: 'quit',    label: 'Quit game',    enabled: playing },
+    { id: 'slower',  label: 'Slower',       enabled: tickMsRef.value < TICK_MS_MAX },
+    { id: 'faster',  label: 'Faster',       enabled: tickMsRef.value > TICK_MS_MIN },
+    { id: 'quieter', label: 'Quieter',      enabled: audio.getVolume() > 0 },
+    { id: 'louder',  label: 'Louder',       enabled: audio.getVolume() < 1 },
+    { id: 'sound',   label: audio.isSoundOn() ? 'Sound: on' : 'Sound: off', enabled: true },
+  ];
+}
+
+export function menuStatus() {
+  const speed = Math.round(TICK_MS_DEFAULT / tickMsRef.value * 100);
+  return `Speed ${speed}%  Volume ${Math.round(audio.getVolume() * 100)}%`;
+}
+
+export function menuAction(id) {
+  switch (id) {
+    case 'slower':  changeSpeed(TICK_MS_STEP);  return;
+    case 'faster':  changeSpeed(-TICK_MS_STEP); return;
+    case 'quieter': audio.decVolume();          return;
+    case 'louder':  audio.incVolume();          return;
+    case 'sound':   audio.toggleSound();        return;
+  }
+  state.mode = state.menuFrom;
+  if (id !== 'resume') enter(id);     // help, save, load, restart, quit
+}
+
+export function updateMenu() {
+  if (input.getLastPress() === 'cancel') menuAction('resume');
 }

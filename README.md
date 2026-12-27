@@ -106,7 +106,10 @@ magic-maze-web/
 │   ├── flow.js               Title screen, level transitions, end sequence
 │   ├── render.js             Canvas drawing for every mode
 │   ├── font.js               Text in the IBM VGA 8x16 font, pixel by pixel
-│   ├── input.js              Keyboard handler with isPressed() / lastPress
+│   ├── input.js              Keys and phone buttons, isPressed() / lastPress
+│   ├── touch.js              Phone version: buttons, fingers, big maze view
+│   ├── layout.js             Phone version: where everything goes
+│   ├── tap.js                Phone version: tapping menus and dialogs
 │   ├── audio.js              Web Audio: SFX playback, gesture-gated context
 │   ├── levels.js             Level loading, monster extraction, tile accessor
 │   └── assets.js             Sprite sheet, palette, image loading
@@ -186,7 +189,14 @@ python tools/extract_assets.py _temp/check  # writes there instead, to compare
 Space is the safer fire key. Ctrl is the original one, but Chrome reserves some
 combinations: holding Ctrl and pressing N (summon mana) opens a new window.
 
-Touch controls for mobile are planned for a future iteration.
+### On a phone
+
+Phones and tablets get buttons on the screen. Held upright, the maze fills the
+width with the status below it; on its side you see the complete original screen.
+MENU has save, load, restart, sound, speed, full screen and help. The phone's own
+back button opens and closes that menu.
+
+To see the phone version on a computer, add `?touch` to the address.
 
 ---
 

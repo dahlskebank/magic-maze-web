@@ -29,7 +29,8 @@ const VOLUME_MIN = 0.0;
 // (must happen *inside* the gesture handler in Chrome) and kicks off async
 // buffer decoding. Safe to call repeatedly.
 export function unlockOnGesture() {
-  if (ctx) return;
+  // Phones pause the sound when you switch to another app and back.
+  if (ctx) { if (ctx.state !== 'running') ctx.resume(); return; }
   const Ctor = window.AudioContext || window.webkitAudioContext;
   if (!Ctor) return;
   ctx = new Ctor();
@@ -61,6 +62,8 @@ export function playSnd(name) {
   src.start();
 }
 
+export function isSoundOn() { return soundOn; }
+export function getVolume() { return volume; }
 export function toggleSound() { soundOn = !soundOn; }
 
 export function incVolume() {

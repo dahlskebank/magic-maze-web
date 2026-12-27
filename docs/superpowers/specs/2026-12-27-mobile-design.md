@@ -1,0 +1,44 @@
+# Magic Maze on a phone: design
+
+**Why:** so Kent, who made the original, can play it on his phone. It should feel like his game,
+with buttons. The game rules don't change, and neither does the desktop version.
+
+## Approaches considered
+
+| | Trade-off |
+|---|---|
+| Upright 1: the original 320 x 200 screen on top, buttons below | Nothing moves, but the maze is half the width of the phone |
+| **Upright 2: the maze as large as the screen allows, status in a strip below (chosen)** | Twice the maze, but life, mana, score and keys move |
+| Swipes instead of buttons | Dropped: Daniel wants buttons |
+
+On its side the original screen stays complete, with buttons on both sides.
+
+## Decisions
+
+- **When:** only if the main pointer is a finger (`pointer: coarse`). `?touch` in the address
+  forces it on, for testing on a computer.
+- **Sizes:** `layout.js` works out every position from the screen size. The picture is always
+  scaled in whole device pixels, so it stays sharp.
+- **Arrows:** one direction at a time; the thumb can slide between them. Two directions at once
+  make the wizard spin on the spot, as in the original.
+- **Fire, Heal, Mana:** work while held. **Spell** shows the current spell, tap to change.
+- **MENU** pauses the game: save, load, restart, sound, volume, speed, full screen, help, quit.
+  In a screen you can leave, the same button says BACK.
+- **Menus and dialogs:** press to highlight, slide to correct, lift to choose. The rows are only
+  about 18 px high on a phone, so choosing on the first touch would go wrong too often.
+- **Back button or swipe of the phone:** opens and closes MENU during play, instead of leaving
+  the page and losing the game. On the title screen it leaves as usual. The arrows also keep
+  20 px from the edge where there is room, because that swipe starts there.
+- **Texts:** "press any key" becomes "tap to continue", and the help screen explains the buttons.
+- **Look:** buttons are stone blocks like the maze walls, with the original icons and font.
+
+## Parts
+
+| File | Does |
+|---|---|
+| `js/layout.js` | Screen size in, positions out. No page access, tested in Node |
+| `js/tap.js` | What a tap on the picture means in each screen. Tested in Node |
+| `js/touch.js` | Builds the buttons, follows the fingers, shows the right view |
+| `js/input.js` | Buttons press the same named actions as the keyboard |
+
+Not included: vibration, a movable layout, offline use. Not tested: iPhone.

@@ -14,6 +14,7 @@ import * as render from './render.js';
 import * as audio from './audio.js';
 import * as flow from './flow.js';
 import * as game from './game.js';
+import * as touch from './touch.js';
 import { tickMsRef } from './modes.js';
 
 const VIEW_W = 320;
@@ -25,8 +26,13 @@ async function boot() {
 
   const canvas = document.getElementById('game');
   render.init(canvas);
-  fitCanvas(canvas);
-  window.addEventListener('resize', () => fitCanvas(canvas));
+  engine.state.touch = touch.wanted();
+  if (engine.state.touch) {
+    touch.init(canvas);                 // phone: buttons and its own layout
+  } else {
+    fitCanvas(canvas);
+    window.addEventListener('resize', () => fitCanvas(canvas));
+  }
 
   input.attach(audio.unlockOnGesture);
 
@@ -45,6 +51,7 @@ async function boot() {
     flow.advanceFrame(now);
     game.afterTick();
     render.draw(engine.state);
+    if (engine.state.touch) touch.frame();
     requestAnimationFrame(frame);
   }
   requestAnimationFrame(frame);

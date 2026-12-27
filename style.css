@@ -26,3 +26,67 @@ html, body {
   image-rendering: crisp-edges;
   background: #000;
 }
+
+/* --- phone version (js/touch.js) ----------------------------------------
+   Positions and sizes come from js/layout.js, as inline styles. */
+
+.touch, .touch * {
+  touch-action: none;                 /* no scrolling or zooming with the buttons */
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+.touch { overscroll-behavior: none; }
+.touch [hidden] { display: none !important; }
+.touch canvas { image-rendering: pixelated; }
+.touch #stage { display: block; }
+.touch #stage > * { position: absolute; margin: 0; }
+
+/* A stone block, like the walls in the maze: light from the top left. */
+.stone {
+  box-sizing: border-box;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  background: #5a5a5a;
+  border: 5px solid;
+  border-color: #949494 #333 #333 #949494;
+  border-radius: 0;
+  outline-offset: 2px;
+}
+.stone > canvas { pointer-events: none; }
+.stone.fire { background: #8a0000; border-color: #c05050 #4a0000 #4a0000 #c05050; }
+.stone.down, .stone:active { border-color: #333 #949494 #949494 #333; background: #484848; }
+.stone.fire.down { border-color: #4a0000 #c05050 #c05050 #4a0000; background: #b00000; }
+.stone.on { background: #6f00d7; }    /* map or look-ahead is open */
+.stone:disabled { opacity: .35; }
+
+.arrows {
+  display: grid;
+  grid-template: repeat(3, 1fr) / repeat(3, 1fr);
+  background: linear-gradient(#3c3c3c, #3c3c3c) center / 33.4% 33.4% no-repeat;
+}
+.arm-up    { grid-area: 1 / 2; }
+.arm-left  { grid-area: 2 / 1; }
+.arm-right { grid-area: 2 / 3; }
+.arm-down  { grid-area: 3 / 2; }
+
+.panel {
+  inset: 0;
+  z-index: 1;
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: 14px;
+  background: rgba(0, 0, 0, .82);
+}
+.items {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 8px;
+  width: min(100% - 24px, 420px);
+}
+.items .stone { height: 54px; }
+@media (orientation: landscape) {
+  .items { grid-template-columns: repeat(4, 1fr); width: min(100% - 24px, 760px); }
+}

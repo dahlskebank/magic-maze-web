@@ -38,8 +38,9 @@ test('level intro: every level name fits on the screen', () => {
   }
 });
 
-test('help, goodbye and end screens fit', () => {
+for (const touch of [false, true]) test(`help, goodbye and end screens fit (${touch ? 'phone' : 'keyboard'})`, () => {
   startLevel();
+  state.touch = touch;
   tap('F1'); tick();
   assertInside(draw());
   state.score = 65535;                 // the highest score the original could show
@@ -59,9 +60,10 @@ test('credits fit in width', () => {
   }
 });
 
-for (const key of ['F4', 'F5', 'F9', 'F10']) {
-  test(`${key} dialog text stays inside the dialog`, () => {
+for (const key of ['F4', 'F5', 'F9', 'F10']) for (const touch of [false, true]) {
+  test(`${key} dialog text stays inside the dialog (${touch ? 'phone' : 'keyboard'})`, () => {
     startLevel();
+    state.touch = touch;
     localStorage.setItem('magic_maze_save_v1', '{"level":2,"score":0}');
     tap(key); tick();
     assert.equal(state.mode, 'confirm');
@@ -71,8 +73,9 @@ for (const key of ['F4', 'F5', 'F9', 'F10']) {
   });
 }
 
-test('GAME OVER and "press any key" stay inside the maze', () => {
+for (const touch of [false, true]) test(`GAME OVER stays inside the maze (${touch ? 'phone' : 'keyboard'})`, () => {
   startLevel();
+  state.touch = touch;
   state.score = 0;
   flow.enterGameOverScreen();
   state.gameOver = true;

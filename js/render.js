@@ -24,6 +24,7 @@ import {
 import { drawText, drawCentred, drawRight } from './font.js';
 import { tickMsRef, TICK_MS_DEFAULT, TICK_MS_MIN, TICK_MS_MAX } from './modes.js';
 import { TITLE_ITEMS, getCredits, getGoodbyeLines } from './flow.js';
+import { state as appState } from './engine.js';
 
 const VIEW_PX = 16;
 const VIEW_PY = 16;
@@ -46,7 +47,16 @@ const NOTICE_X = 248, NOTICE_Y = 120;        // empty part of the panel
 const MAP_OX = 32, MAP_OY = 32, MAP_W = 128;
 
 // Title menu layout (MMAZE.PAS:1147-1148).
-const MENU_LX = 80, MENU_RX = 240, MENU_TY = 68, MENU_BY = 135;
+export const MENU_LX = 80, MENU_RX = 240, MENU_TY = 68;
+const MENU_BY = 135;
+
+// Training list. tap.js needs these too.
+export const TRAIN_BOX = { x: 6, y: 4, w: 308, h: 192 };
+export const TRAIN_ROW_Y = 30;
+
+// On a phone the dialog has two buttons instead of "([Y]es or [N]o?)".
+export const YES_BOX = { x: 28,  y: 114, w: 60, h: 24 };
+export const NO_BOX  = { x: 104, y: 114, w: 60, h: 24 };
 
 // End-sequence credit colour keys → palette indices.
 const CREDIT_COLORS = { 'K': 255, 'R': 20, 'G': 30, 'B': 40, '.': 0 };
@@ -61,7 +71,8 @@ export function init(canvas) {
 export function draw(state) {
   if (!ctx) return;
 
-  switch (state.mode) {
+  // The phone menu lies on top of the screen it was opened from.
+  switch (state.mode === 'menu' ? state.menuFrom : state.mode) {
     case 'title':           drawTitleScreen(state);     return;
     case 'trainingSelect':  drawTrainingSelect(state);  return;
     case 'endSequence':     drawEndSequence(state);     return;
@@ -82,6 +93,36 @@ export function draw(state) {
 
   if (state.gameWon)       drawBanner('VICTORY!',  paletteColor(30));
   else if (state.gameOver) drawGameOverBanner(state);
+}
+
+function anyKey() { return appState.touch ? 'tap to continue' : 'press any key'; }
+
+// --- upright phone: the maze and the status as separate pictures --------
+
+// True when only the maze and the status matter, false for the screens that
+// need all of the 320x200 picture.
+export function showsMaze(state) {
+  const mode = state.mode === 'menu' ? state.menuFrom : state.mode;
+  if (mode === 'transition') {
+    const { phase, fadeFrom } = state.transition;
+    return phase === 'fadeIn' || (phase === 'fadeOut1' && fadeFrom === 'play');
+  }
+  return !['title', 'trainingSelect', 'endSequence', 'goodbye', 'help'].includes(mode);
+}
+
+// Both copy from the finished picture, so fades and icons come along by itself.
+export function drawMaze(c, picture) {
+  c.drawImage(picture, 15, 15, 162, 162, 0, 0, 162, 162);
+}
+
+export function drawStrip(c, picture, state) {
+  c.drawImage(picture, 250, 150, 1, 1, 0, 0, 320, 58);         // panel colour
+  c.drawImage(picture, 178, 52, 142, 22, 8, 7, 142, 22);       // life, mana
+  c.drawImage(picture, 178, 76, 142, 16, 8, 35, 142, 16);      // score
+  c.drawImage(picture, 178, 15, 142, 34, 170, 5, 142, 34);     // spell, keys
+  if (state.mode === 'transition') return;
+  if (noticeText(state)) drawCentred(c, noticeText(state), 241, 40, paletteColor(10));
+  else if (state.training) drawCentred(c, 'TRAINING!', 241, 40, paletteColor(9));
 }
 
 // --- the play frame (gameplay + HUD) -----------------------------------
@@ -252,10 +293,13 @@ function drawTrainingLabel() {
   drawText(ctx, 'TRAINING!', TRAINING_X, TRAINING_Y, paletteColor(9));
 }
 
+function noticeText(state) {
+  return state.notice && performance.now() <= state.notice.untilMs ? state.notice.text : '';
+}
+
 // Short message beside the maze, e.g. "Game saved".
 function drawNotice(state) {
-  if (!state.notice || performance.now() > state.notice.untilMs) return;
-  drawCentred(ctx, state.notice.text, NOTICE_X, NOTICE_Y, paletteColor(10));
+  if (noticeText(state)) drawCentred(ctx, noticeText(state), NOTICE_X, NOTICE_Y, paletteColor(10));
 }
 
 // --- title screen + menu ------------------------------------------------
@@ -299,7 +343,7 @@ function drawTrainingSelect(state) {
   // The longest name is 37 letters, 296 pixels, so there is no room for the
   // number beside it. The heading shows the number of the selected level.
   const list = state.levelList || [];
-  const x = 6, y = 4, w = 308, h = 192, headH = 20;
+  const { x, y, w, h } = TRAIN_BOX, headH = 20;
   ctx.fillStyle = '#000';
   ctx.fillRect(x, y, w, h);
   ctx.strokeStyle = paletteColor(7);
@@ -312,7 +356,7 @@ function drawTrainingSelect(state) {
   drawCentred(ctx, `Train level ${state.trainCursor + 1}`, 160, y + 2, paletteColor(9));
   for (let i = 0; i < list.length; i++) {
     const color = paletteColor(i === state.trainCursor ? 10 : 7);
-    drawCentred(ctx, list[i].name, 160, y + 26 + i * 16, color);
+    drawCentred(ctx, list[i].name, 160, TRAIN_ROW_Y + i * 16, color);
   }
 }
 
@@ -350,7 +394,7 @@ function drawTransitionInfo(t) {
   const lvlText = `Entering level ${String(t.level.index).padStart(2, '0')}`;
   drawCentred(ctx, lvlText, 160, 80, paletteColor(8));
   drawCentred(ctx, t.level.name, 160, 100, paletteColor(9));
-  drawCentred(ctx, 'press any key', 160, 140, paletteColor(7));
+  drawCentred(ctx, anyKey(), 160, 140, paletteColor(7));
 }
 
 function drawFadeOverlay(alpha) {
@@ -374,7 +418,7 @@ function drawEndSequence(state) {
     drawCentred(ctx, 'Good Bye!', 160, 1, 'rgb(91,0,0)');
     const elapsed = performance.now() - state.endSeq.phaseStartMs;
     if (elapsed >= 1500) {
-      drawCentred(ctx, 'press any key', 160, 184, paletteColor(10));
+      drawCentred(ctx, anyKey(), 160, 184, paletteColor(10));
     }
   } else {
     drawCredits(state);
@@ -407,7 +451,7 @@ function drawGoodbye() {
   ctx.fillRect(0, 0, 320, 200);
 
   getGoodbyeLines().forEach((line, i) => drawCentred(ctx, line, 160, 50 + i * 16, paletteColor(7)));
-  drawCentred(ctx, 'press any key', 160, 160, paletteColor(7));
+  drawCentred(ctx, anyKey(), 160, 160, paletteColor(7));
 }
 
 // --- modal + help -------------------------------------------------------
@@ -425,14 +469,25 @@ function drawConfirm(modal) {
   drawText(ctx, 'Do you want to', x + 23, y + 8, color);
   drawCentred(ctx, modal.text, x + 82, y + 28, color);
   drawText(ctx, '???', x + 67, y + 48, color);
-  drawText(ctx, '([Y]es or [N]o?)', x + 15, y + 70, color);
+  if (!appState.touch) {
+    drawText(ctx, '([Y]es or [N]o?)', x + 15, y + 70, color);
+    return;
+  }
+  for (const [box, label] of [[YES_BOX, 'Yes'], [NO_BOX, 'No']]) {
+    ctx.fillStyle = paletteColor(4);
+    ctx.fillRect(box.x, box.y, box.w, box.h);
+    ctx.strokeStyle = paletteColor(9);
+    ctx.strokeRect(box.x + 0.5, box.y + 0.5, box.w - 1, box.h - 1);
+    drawCentred(ctx, label, box.x + box.w / 2, box.y + 5, paletteColor(10));
+  }
 }
 
 function drawHelpScreen() {
   ctx.fillStyle = '#000';
   ctx.fillRect(0, 0, 320, 200);
 
-  drawText(ctx, ' Magic Maze HELP! (Esc returns to game)', 0, 0, paletteColor(9));
+  const leave = appState.touch ? 'BACK' : 'Esc';
+  drawText(ctx, ` Magic Maze HELP! (${leave} returns to game)`, 0, 0, paletteColor(9));
   ctx.strokeStyle = paletteColor(9);
   ctx.lineWidth = 1;
   ctx.beginPath();
@@ -440,7 +495,18 @@ function drawHelpScreen() {
   ctx.stroke();
 
   const color = paletteColor(7);
-  const lines = [
+  const lines = appState.touch ? [
+    'The arrows move the old dude.',
+    'A short tap only turns him.',
+    '',
+    'FIRE :-  Fire attack spell',
+    'Spell :- Choose attack spell',
+    'Heal :-  Hold: mana becomes life',
+    'Mana :-  Hold: life becomes mana',
+    'Map :-   Magic Map',
+    'Look :-  Look ahead with the arrows',
+    'MENU :-  Save, load, sound, speed...',
+  ] : [
     'Arrow keys move the old dude.',
     '',
     'CTRL / Space :- Fire attack spell',
@@ -458,7 +524,7 @@ function drawHelpScreen() {
   }
 
   drawText(ctx, 'Speed:', 0, 180, color);
-  drawText(ctx, 'Adjust with +/-', 180, 180, color);
+  drawText(ctx, appState.touch ? 'Adjust in MENU' : 'Adjust with +/-', 180, 180, color);
 
   drawSpeedSlider();
 }
@@ -490,6 +556,6 @@ function drawGameOverBanner(state) {
   drawBanner('GAME OVER', paletteColor(20));
   if (state.mode === 'gameOverScreen'
       && performance.now() - state.gameOverStartMs >= 1000) {
-    drawCentred(ctx, 'press any key', 96, 98, paletteColor(9));
+    drawCentred(ctx, anyKey(), 96, 98, paletteColor(9));
   }
 }
