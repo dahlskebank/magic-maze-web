@@ -48,4 +48,7 @@ On its side the original screen stays complete, with buttons on both sides.
 | `js/touch.js` | Builds the buttons, follows the fingers, shows the right view |
 | `js/input.js` | Buttons press the same named actions as the keyboard |
 
+- **Magic map:** opens as in the original, one pixel per tile. A tap (or `+` and `-` on a
+  keyboard) shows it 3 times larger around the wizard. Daniel's wish; also on the desktop.
+
 Not included: vibration, a movable layout, offline use. Not tested: iPhone.

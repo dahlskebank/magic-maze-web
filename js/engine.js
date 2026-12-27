@@ -85,6 +85,7 @@ export const state = {
   touch: false,        // true on a phone: other texts, buttons in dialogs
   upright: false,      // the phone is held upright: big maze, View can change
   view: 5,             // tiles you see across then: 5 (original), 7 or 9
+  mapZoom: 1,          // magic map: screen pixels per tile, 1 (original) or 3
   menuFrom: null,      // 'play' or 'title': where the phone menu returns to
   // M5 — flow / lifecycle:
   training: false,

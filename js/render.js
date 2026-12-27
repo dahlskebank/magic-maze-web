@@ -44,7 +44,10 @@ const TRAINING_X = 238, TRAINING_Y = 180;    // MMAZE.PAS:1046-1048
 const NOTICE_X = 248, NOTICE_Y = 120;        // empty part of the panel
 
 // Magic-map layout (MMAZE.PAS:818-830).
-const MAP_OX = 32, MAP_OY = 32, MAP_W = 128;
+const MAP_OX = 32, MAP_OY = 32;
+const MAP_FIRST = -3, MAP_LAST = 130;         // 128 tiles and a border of 3
+const MAP_W = MAP_LAST - MAP_FIRST + 1;
+export const MAP_BOX = { x: VIEW_PX, y: VIEW_PY, w: VIEW_SIZE, h: VIEW_SIZE };
 
 // Title menu layout (MMAZE.PAS:1147-1148).
 export const MENU_LX = 80, MENU_RX = 240, MENU_TY = 68;
@@ -253,36 +256,62 @@ function drawEye() {
 
 // --- magic map ----------------------------------------------------------
 
+// Which tiles a zoomed map shows: n by n, starting at x, y. The wizard is in the
+// middle, except near the edges, where the view stops at the border.
+export function mapWindow(px, py, zoom) {
+  const n = Math.floor(VIEW_SIZE / zoom);
+  const start = (p) => Math.max(MAP_FIRST, Math.min(MAP_LAST + 1 - n, p - Math.floor(n / 2)));
+  return { x: start(px), y: start(py), n };
+}
+
+let mapCanvas = null;      // the map at one pixel per tile
+
 function drawMagicMap(state) {
   ctx.fillStyle = '#000';
   ctx.fillRect(VIEW_PX, VIEW_PY, VIEW_SIZE, VIEW_SIZE);
 
+  if (!mapCanvas) {
+    mapCanvas = document.createElement('canvas');
+    mapCanvas.width = mapCanvas.height = MAP_W;
+  }
+  const c = mapCanvas.getContext('2d');
+  c.putImageData(mapPixels(c, state), 0, 0);
+
+  const zoom = state.mapZoom;
+  if (zoom === 1) {
+    ctx.drawImage(mapCanvas, MAP_OX + MAP_FIRST, MAP_OY + MAP_FIRST);
+    drawMapWizard(MAP_OX + state.px, MAP_OY + state.py, 1);
+  } else {
+    const { x, y, n } = mapWindow(state.px, state.py, zoom);
+    ctx.drawImage(mapCanvas, x - MAP_FIRST, y - MAP_FIRST, n, n, VIEW_PX, VIEW_PY, n * zoom, n * zoom);
+    drawMapWizard(VIEW_PX + (state.px - x) * zoom, VIEW_PY + (state.py - y) * zoom, zoom);
+  }
+}
+
+// One pixel larger than his tile on every side, so he stands out.
+function drawMapWizard(x, y, zoom) {
+  ctx.fillStyle = paletteColor(40);
+  ctx.fillRect(x - 1, y - 1, zoom + 2, zoom + 2);
+}
+
+function mapPixels(c, state) {
   const palette = meta().palette;
   const wall = palette[255], door = palette[30], mon = palette[20];
-
-  const img = ctx.createImageData(MAP_W, MAP_W);
-  const buf = img.data;
-  const tiles = state.level.tiles;
-  for (let y = 0; y < MAP_W; y++) {
-    const row = tiles[y];
-    for (let x = 0; x < MAP_W; x++) {
-      const t = row[x];
-      const idx = (y * MAP_W + x) * 4;
-      let r = 0, g = 0, b = 0;
-      if (t[2])                          { r = wall[0]; g = wall[1]; b = wall[2]; }
-      else if (t[1] >= 33 && t[1] <= 35) { r = door[0]; g = door[1]; b = door[2]; }
-      buf[idx] = r; buf[idx+1] = g; buf[idx+2] = b; buf[idx+3] = 255;
+  const img = c.createImageData(MAP_W, MAP_W);
+  const put = (x, y, [r, g, b]) => {
+    const i = ((y - MAP_FIRST) * MAP_W + x - MAP_FIRST) * 4;
+    img.data[i] = r; img.data[i + 1] = g; img.data[i + 2] = b; img.data[i + 3] = 255;
+  };
+  for (let y = MAP_FIRST; y <= MAP_LAST; y++) {
+    for (let x = MAP_FIRST; x <= MAP_LAST; x++) {
+      const t = tile(state.level, x, y);           // off the map: a wall, hence the border
+      if (t[1] >= 33 && t[1] <= 35) put(x, y, door);
+      else if (t[2]) put(x, y, wall);
+      else put(x, y, [0, 0, 0]);
     }
   }
-  for (const m of state.level.monsters) {
-    if (m.hp <= 0) continue;
-    const idx = (m.y * MAP_W + m.x) * 4;
-    buf[idx] = mon[0]; buf[idx+1] = mon[1]; buf[idx+2] = mon[2];
-  }
-  ctx.putImageData(img, MAP_OX, MAP_OY);
-
-  ctx.fillStyle = paletteColor(40);
-  ctx.fillRect(MAP_OX - 1 + state.px, MAP_OY - 1 + state.py, 3, 3);
+  for (const m of state.level.monsters) if (m.hp > 0) put(m.x, m.y, mon);
+  return img;
 }
 
 // --- HUD widgets --------------------------------------------------------

@@ -67,9 +67,9 @@ export function fakeCanvas() {
     save() { saved.push([ox, oy]); },
     restore() { [ox, oy] = saved.pop(); },
     translate(x, y) { ox += x; oy += y; },
-    fillRect() {}, putImageData() {}, beginPath() {}, moveTo() {}, lineTo() {}, stroke() {},
+    fillRect() {}, putImageData(img) { drawn.pixels = img; }, beginPath() {}, moveTo() {}, lineTo() {}, stroke() {},
     fillText() { throw new Error('text drawn with a system font'); },
-    createImageData: (w, h) => ({ data: new Uint8ClampedArray(w * h * 4) }),
+    createImageData: (w, h) => ({ width: w, height: h, data: new Uint8ClampedArray(w * h * 4) }),
     strokeRect: (x, y, w, h) => { drawn.frames.push({ x: x + ox, y: y + oy, w, h }); },
     drawImage: (img, ...a) => {
       if (a[2] === 8 && a[3] === 16) drawn.letters.push({ x: a[4] + ox, y: a[5] + oy });

@@ -10,7 +10,7 @@ import * as input from './input.js';
 import * as flow from './flow.js';
 import * as modes from './modes.js';
 import { state } from './engine.js';
-import { MENU_LX, MENU_RX, MENU_TY, TRAIN_BOX, TRAIN_ROW_Y, YES_BOX, NO_BOX } from './render.js';
+import { MENU_LX, MENU_RX, MENU_TY, TRAIN_BOX, TRAIN_ROW_Y, YES_BOX, NO_BOX, MAP_BOX } from './render.js';
 
 const ROW = 16;
 
@@ -52,6 +52,9 @@ export function lift(x, y) {
       break;
     case 'play':
       if (x < 95 && y > 178) modes.enter('help');    // "F1 for help" in the picture
+      break;
+    case 'map':
+      if (inBox(MAP_BOX, x, y)) modes.toggleMapZoom();
       break;
     case 'help':
       input.tap(['cancel']);

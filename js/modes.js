@@ -27,6 +27,7 @@ import * as flow from './flow.js';
 import { readSave, writeSave, writeView, VIEWS } from './save.js';
 
 const NOTICE_MS = 2000;
+const MAP_ZOOM = 3;
 
 // Help screen tunables (MMAZE.PAS:65, :157).
 export const TICK_MS_DEFAULT = 100;
@@ -66,6 +67,8 @@ export function enter(last) {
   if (last === 'map' && state.pMana > 0) {
     state.pMana--;
     state.mode = 'map';
+    state.mapZoom = 1;
+    showNotice(state.touch ? 'Tap to zoom' : '+/- to zoom');
     return;
   }
   if (last === 'look_ahead' && state.pMana > 0) {
@@ -131,13 +134,19 @@ function updateMana() {
   state.pEnergy -= 3;
 }
 
-// Magic map: passive overview. M or Esc dismisses.
+// Magic map: passive overview. M or Esc dismisses. The zoom is not in the
+// original, which drew one pixel per tile and nothing else.
 function updateMap() {
   const last = input.getLastPress();
   if (last === 'map' || last === 'cancel') {
     state.mode = 'play';
+    state.notice = null;
   }
+  if (last === 'speed_up')   state.mapZoom = MAP_ZOOM;
+  if (last === 'speed_down') state.mapZoom = 1;
 }
+
+export function toggleMapZoom() { state.mapZoom = state.mapZoom === 1 ? MAP_ZOOM : 1; }
 
 // Look-ahead: free-roaming "magic eye". Costs 1 mana per tile moved. Exits
 // on L, Esc, or zero mana.
@@ -203,10 +212,11 @@ function restartLevel() {
 function saveGame() {
   const ok = writeSave(state.checkpoint.level, state.checkpoint.score);
   if (ok) audio.playSnd('bonus');
-  state.notice = {
-    text: ok ? 'Game saved' : 'Could not save',
-    untilMs: performance.now() + NOTICE_MS,
-  };
+  showNotice(ok ? 'Game saved' : 'Could not save');
+}
+
+function showNotice(text) {
+  state.notice = { text, untilMs: performance.now() + NOTICE_MS };
 }
 
 // Loading always continues the real game, also from inside a training level.
