@@ -7,6 +7,7 @@ import {
   startLevel, monsterNextToPlayer,
 } from './helpers.mjs';
 import * as picture from '../js/tap.js';
+import { readView } from '../js/save.js';
 
 beforeEach(() => { store.clear(); state.touch = true; });
 
@@ -223,4 +224,68 @@ test('the status strip shows "Could not save" inside its width', () => {
   render.drawStrip(fakeCanvas().getContext('2d'), {}, state);
   assert.equal(drawn.letters.length, 'Could not save'.length);
   for (const { x, y } of drawn.letters) assert.ok(x >= 170 && x + 8 <= 320 && y + 16 <= 58);
+});
+
+// --- View: 5x5, 7x7 or 9x9 tiles ----------------------------------------
+
+test('View goes 5, 7, 9 and back to 5, and is remembered', () => {
+  startLevel();
+  state.upright = true;
+  modes.menuButton();
+  const seen = [];
+  for (let i = 0; i < 3; i++) { modes.menuAction('view'); seen.push(state.view, readView()); }
+  assert.deepEqual(seen, [7, 7, 9, 9, 5, 5]);
+  assert.equal(state.mode, 'menu');           // the menu stays open
+});
+
+test('a damaged setting gives the original view', () => {
+  for (const bad of ['banana', '6', '-7', '']) {
+    store.set('magic_maze_view', bad);
+    assert.equal(readView(), 5);
+  }
+});
+
+test('View is only offered upright: on its side the original screen is fixed', () => {
+  const view = () => modes.menuItems().find((i) => i.id === 'view');
+  startLevel();
+  modes.menuButton();
+  state.upright = true;  assert.equal(view().enabled, true);
+  state.upright = false; assert.equal(view().enabled, false);
+});
+
+for (const [n, tiles] of [[7, 49], [9, 81]]) {
+  test(`${n}x${n}: every tile is drawn, inside the picture`, () => {
+    startLevel(2);
+    state.level.monsters = [{ x: state.px + (n - 1) / 2, y: state.py, type: 0, hp: 9, dir: 0 }];
+    drawn.sprites.length = 0;
+    render.drawWide(fakeCanvas().getContext('2d'), state, n);
+    const cells = new Set(drawn.sprites.map((s) => `${s.x},${s.y}`));
+    assert.equal(cells.size, tiles);
+    for (const { x, y } of drawn.sprites) {
+      assert.ok(x >= 1 && x + 32 <= n * 32 + 1 && y >= 1 && y + 32 <= n * 32 + 1, `tile at ${x},${y}`);
+    }
+    // The monster at the edge of the wider view is drawn on top of its tile.
+    const edge = drawn.sprites.filter((s) => s.x === 1 + (n - 1) * 32 && s.y === 1 + (n - 1) / 2 * 32);
+    assert.ok(edge.length >= 2, 'the monster at the edge is missing');
+  });
+
+  test(`${n}x${n}: tapping Yes still hits Yes`, () => {
+    startLevel();
+    modes.enter('quit');
+    drawn.frames.length = 0;
+    render.drawWide(fakeCanvas().getContext('2d'), state, n);
+    // The Yes button as drawn, back to the coordinates tap.js works with.
+    const yes = drawn.frames.find((f) => f.w === 59);
+    const { offset } = render.mazePart(state, n);
+    picture.lift(offset + yes.x + 30, offset + yes.y + 12); tick();
+    assert.equal(state.mode, 'title');
+  });
+}
+
+test('the magic map always uses the original size, so it stays readable', () => {
+  startLevel();
+  state.mode = 'map';
+  assert.equal(render.mazePart(state, 9).size, 162);
+  state.mode = 'play';
+  assert.equal(render.mazePart(state, 9).size, 290);
 });

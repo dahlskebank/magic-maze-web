@@ -15,7 +15,8 @@ import * as audio from './audio.js';
 import * as modes from './modes.js';
 import * as render from './render.js';
 import * as picture from './tap.js';
-import { layout, thumbDirection, MAZE, SCREEN_W, STRIP_W, STRIP_H } from './layout.js';
+import { layout, zoomFor, thumbDirection, SCREEN_W, SCREEN_H, STRIP_W, STRIP_H } from './layout.js';
+import { readView } from './save.js';
 import { drawSprite, fgSheetIndex } from './assets.js';
 import { drawCentred } from './font.js';
 import { state } from './engine.js';
@@ -51,9 +52,13 @@ export function init(gameCanvas) {
   const stage = gameCanvas.parentElement;
   document.body.classList.add('touch');
 
-  el.maze = canvas(MAZE, MAZE);
-  el.strip = canvas(STRIP_W, STRIP_H);
-  stage.append(el.maze, el.strip);
+  // The game keeps drawing its 320x200 picture on the original canvas. That one
+  // is hidden; these two show it, or the part that matters, at the right size.
+  el.game.hidden = true;
+  el.view = canvas(1, 1);
+  el.strip = canvas(1, 1);
+  stage.append(el.view, el.strip);
+  state.view = readView();
 
   for (const b of BUTTONS) {
     el[b.id] = button(b.label);
@@ -79,8 +84,7 @@ export function init(gameCanvas) {
   stage.append(el.menu);
 
   buildMenu(stage);
-  listenToPicture(el.game, 0, SCREEN_W);
-  listenToPicture(el.maze, 15, MAZE);     // the maze starts at 15,15 in the picture
+  listenToPicture(el.view);
 
   for (const type of ['pointerup', 'pointercancel']) {
     window.addEventListener(type, (ev) => letGo(ev.pointerId));
@@ -152,9 +156,10 @@ function showDirection(d) {
 }
 
 // Taps on the picture, translated to the original 320x200 coordinates.
-function listenToPicture(target, offset, size) {
+function listenToPicture(target) {
   let finger = null;
   const at = (ev) => {
+    const { size, offset } = mazeShown() ? render.mazePart(state, state.view) : { size: SCREEN_W, offset: 0 };
     const r = target.getBoundingClientRect(), k = size / r.width;
     return [offset + (ev.clientX - r.left) * k, offset + (ev.clientY - r.top) * k];
   };
@@ -179,8 +184,7 @@ function listenToPicture(target, offset, size) {
 function arrange() {
   releaseAll();                 // after turning the phone the buttons are elsewhere
   now = layout(window.innerWidth, window.innerHeight, window.devicePixelRatio || 1);
-  place(el.game, now.screen);
-  if (now.maze) { place(el.maze, now.maze); place(el.strip, now.strip); }
+  state.upright = now.kind === 'upright';
   for (const [id, r] of Object.entries(now.buttons)) place(el[id], r);
   for (const d of DIRECTIONS) paintArrow(el.arm[d], d);
   for (const b of BUTTONS) paint(el[b.id], b.label, b.icon);
@@ -192,14 +196,30 @@ function place(node, r) {
   Object.assign(node.style, { left: `${r.x}px`, top: `${r.y}px`, width: `${r.w}px`, height: `${r.h}px` });
 }
 
+function mazeShown() { return state.upright && render.showsMaze(state); }
+
+// Puts a canvas in its place, w x h game pixels large, and returns a context
+// that takes game pixels. See layout.js for why it is drawn too large.
+function show(node, r, w, h) {
+  const k = zoomFor(w, r.w, now.dpr);
+  if (node.width !== w * k || node.height !== h * k) { node.width = w * k; node.height = h * k; }
+  if (node.shownAt !== r) { place(node, r); node.shownAt = r; }
+  const c = node.getContext('2d');
+  c.setTransform(k, 0, 0, k, 0, 0);
+  c.imageSmoothingEnabled = false;
+  return c;
+}
+
 // Called by main.js after every drawn frame.
 export function frame() {
-  const maze = now.kind === 'upright' && render.showsMaze(state);
-  el.game.hidden = maze;
-  el.maze.hidden = el.strip.hidden = !maze;
+  const maze = mazeShown();
+  el.strip.hidden = !maze;
   if (maze) {
-    render.drawMaze(el.maze.getContext('2d'), el.game);
-    render.drawStrip(el.strip.getContext('2d'), el.game, state);
+    const { size } = render.mazePart(state, state.view);
+    render.drawMaze(show(el.view, now.maze, size, size), el.game, state, state.view);
+    render.drawStrip(show(el.strip, now.strip, STRIP_W, STRIP_H), el.game, state);
+  } else {
+    show(el.view, now.screen, SCREEN_W, SCREEN_H).drawImage(el.game, 0, 0);
   }
 
   paint(el.spell, 'Spell', ICON.spell + state.currentSpell);

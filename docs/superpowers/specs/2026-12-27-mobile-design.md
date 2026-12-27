@@ -17,12 +17,17 @@ On its side the original screen stays complete, with buttons on both sides.
 
 - **When:** only if the main pointer is a finger (`pointer: coarse`). `?touch` in the address
   forces it on, for testing on a computer.
-- **Sizes:** `layout.js` works out every position from the screen size. The picture is always
-  scaled in whole device pixels, so it stays sharp.
+- **Sizes:** `layout.js` works out every position from the screen size. Changed after the first
+  test on a Pixel: the pictures now fill the width. They are drawn in a whole multiple and shrunk
+  a little by the browser, instead of leaving a gap at the sides.
+- **View:** upright, MENU switches between 5x5 (the original, the default), 7x7 and 9x9 tiles, and
+  the choice is remembered. Daniel's idea. Seeing further makes the game easier: monsters show up
+  earlier and Look is needed less. On its side the original picture only has room for 5x5.
 - **Arrows:** one direction at a time; the thumb can slide between them. Two directions at once
   make the wizard spin on the spot, as in the original.
 - **Fire, Heal, Mana:** work while held. **Spell** shows the current spell, tap to change.
-- **MENU** pauses the game: save, load, restart, sound, volume, speed, full screen, help, quit.
+- **MENU** pauses the game: save, load, restart, sound, volume, speed, view, full screen, help,
+  quit.
   In a screen you can leave, the same button says BACK.
 - **Menus and dialogs:** press to highlight, slide to correct, lift to choose. The rows are only
   about 18 px high on a phone, so choosing on the first touch would go wrong too often.

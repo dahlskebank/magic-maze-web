@@ -193,7 +193,8 @@ combinations: holding Ctrl and pressing N (summon mana) opens a new window.
 
 Phones and tablets get buttons on the screen. Held upright, the maze fills the
 width with the status below it; on its side you see the complete original screen.
-MENU has save, load, restart, sound, speed, full screen and help. The phone's own
+MENU has save, load, restart, sound, speed, full screen and help, and upright
+also the view: 5x5 tiles as in the original, 7x7 or 9x9. The phone's own
 back button opens and closes that menu.
 
 To see the phone version on a computer, add `?touch` to the address.

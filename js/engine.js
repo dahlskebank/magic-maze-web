@@ -83,6 +83,8 @@ export const state = {
   goToLevelHook: null, // (level, score) => void, wired by game.js
   notice: null,        // { text, untilMs } — short message beside the maze
   touch: false,        // true on a phone: other texts, buttons in dialogs
+  upright: false,      // the phone is held upright: big maze, View can change
+  view: 5,             // tiles you see across then: 5 (original), 7 or 9
   menuFrom: null,      // 'play' or 'title': where the phone menu returns to
   // M5 — flow / lifecycle:
   training: false,

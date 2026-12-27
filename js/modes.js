@@ -24,7 +24,7 @@ import * as input from './input.js';
 import * as audio from './audio.js';
 import { state } from './engine.js';
 import * as flow from './flow.js';
-import { readSave, writeSave } from './save.js';
+import { readSave, writeSave, writeView, VIEWS } from './save.js';
 
 const NOTICE_MS = 2000;
 
@@ -245,11 +245,12 @@ export function phoneBack() {
   return true;
 }
 
+// In pairs: the menu is two or four buttons wide, below a wide Resume.
+// touch.js adds "Full screen" at the end.
 export function menuItems() {
   const playing = state.menuFrom === 'play';
   return [
     { id: 'resume',  label: playing ? 'Resume' : 'Close', enabled: true },
-    { id: 'help',    label: 'Help',         enabled: playing },
     { id: 'save',    label: 'Save game',    enabled: playing && !state.training },
     { id: 'load',    label: 'Load game',    enabled: playing && readSave() !== null },
     { id: 'restart', label: 'Restart',      enabled: playing },
@@ -259,6 +260,8 @@ export function menuItems() {
     { id: 'quieter', label: 'Quieter',      enabled: audio.getVolume() > 0 },
     { id: 'louder',  label: 'Louder',       enabled: audio.getVolume() < 1 },
     { id: 'sound',   label: audio.isSoundOn() ? 'Sound: on' : 'Sound: off', enabled: true },
+    { id: 'view',    label: `View: ${state.view}x${state.view}`, enabled: state.upright },
+    { id: 'help',    label: 'Help',         enabled: playing },
   ];
 }
 
@@ -274,6 +277,10 @@ export function menuAction(id) {
     case 'quieter': audio.decVolume();          return;
     case 'louder':  audio.incVolume();          return;
     case 'sound':   audio.toggleSound();        return;
+    case 'view':
+      state.view = VIEWS[(VIEWS.indexOf(state.view) + 1) % VIEWS.length];
+      writeView(state.view);
+      return;
   }
   state.mode = state.menuFrom;
   if (id !== 'resume') enter(id);     // help, save, load, restart, quit

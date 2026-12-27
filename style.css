@@ -38,7 +38,7 @@ html, body {
 }
 .touch { overscroll-behavior: none; }
 .touch [hidden] { display: none !important; }
-.touch canvas { image-rendering: pixelated; }
+.touch .stone canvas, .touch .panel > canvas { image-rendering: pixelated; }
 .touch #stage { display: block; }
 .touch #stage > * { position: absolute; margin: 0; }
 
@@ -86,7 +86,8 @@ html, body {
   gap: 8px;
   width: min(100% - 24px, 420px);
 }
-.items .stone { height: 54px; }
+.items .stone { height: min(54px, 14vh); }
+.items .stone:first-child { grid-column: 1 / -1; }     /* Resume */
 @media (orientation: landscape) {
   .items { grid-template-columns: repeat(4, 1fr); width: min(100% - 24px, 760px); }
 }

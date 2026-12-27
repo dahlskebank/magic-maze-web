@@ -4,18 +4,19 @@
 // access, so tests/layout.test.mjs can try many screen sizes.
 //
 // A phone has more than one device pixel per CSS pixel (dpr, 2.625 on a Pixel).
-// The pictures are always scaled in whole DEVICE pixels, or some rows of the
-// pixel art would come out thicker than others.
+// Stretching pixel art by, say, 6.5 makes some rows thicker than others. So
+// touch.js draws it 7 times larger, a whole number (zoomFor), and the browser
+// shrinks that a little to fit. On a phone you can't see the difference.
 //
 //   upright: the maze as large as possible, the status strip below it, then
 //            the buttons. Menus and other full screens use `screen` instead.
 //   side:    the complete original screen, with buttons on both sides.
 
 export const SCREEN_W = 320, SCREEN_H = 200;
-export const MAZE = 162;                      // the maze with its thin frame
 export const STRIP_W = 320, STRIP_H = 58;     // life, mana, score, spell, keys
 
 const GAP = 8;
+const MIN_SIDE = 128;  // on its side: the arrows need 120 of these
 const EDGE = 20;      // Android reads a swipe from the very edge as "back"
 const clamp = (n, lo, hi) => Math.max(lo, Math.min(hi, n));
 const rect = (x, y, w, h) => ({ x, y, w, h });
@@ -25,25 +26,20 @@ export function layout(w, h, dpr) {
 }
 
 function upright(w, h, dpr) {
-  const MIN_CONTROLS = 48 + GAP + 3 * 44 + GAP;   // a row of buttons + the arrows
-  const s = Math.max(1, Math.floor(w * dpr / SCREEN_W));
-  const stripW = STRIP_W * s / dpr, stripH = STRIP_H * s / dpr;
+  const MIN_CONTROLS = 48 + GAP + 3 * 48 + GAP;   // a row of buttons + the arrows
 
-  // The largest maze that still leaves room for the buttons.
-  let m = Math.max(1, Math.floor(w * dpr / MAZE));
-  const below = (n) => h - (GAP + MAZE * n / dpr + GAP + stripH + GAP);
-  while (m > 1 && below(m) < MIN_CONTROLS) m--;
-
-  const mazeW = MAZE * m / dpr;
-  const maze = rect((w - mazeW) / 2, GAP, mazeW, mazeW);
-  const strip = rect((w - stripW) / 2, maze.y + mazeW + GAP, stripW, stripH);
-  const top = strip.y + stripH + GAP;
+  // The maze and the strip are equally wide: the whole screen, or less if the
+  // buttons would get too small.
+  const size = Math.min(w - 8, (h - 3 * GAP - MIN_CONTROLS) / (1 + STRIP_H / STRIP_W));
+  const maze = rect((w - size) / 2, GAP, size, size);
+  const strip = rect(maze.x, maze.y + size + GAP, size, size * STRIP_H / STRIP_W);
+  const top = strip.y + strip.h + GAP;
   const free = h - top;
 
   // Full screens (title, help, …) sit in the middle of the space the maze and
   // the strip use, so the buttons never move.
-  const sw = SCREEN_W * s / dpr, sh = SCREEN_H * s / dpr;
-  const screen = rect((w - sw) / 2, Math.max(0, (top - sh) / 2), sw, sh);
+  const sw = Math.min(w - 8, top * SCREEN_W / SCREEN_H), sh = sw * SCREEN_H / SCREEN_W;
+  const screen = rect((w - sw) / 2, (top - sh) / 2, sw, sh);
 
   // Row of five: Map, Look, Heal, Mana, MENU.
   const rowH = clamp(free * 0.22, 48, 68);
@@ -71,15 +67,14 @@ function upright(w, h, dpr) {
 }
 
 function side(w, h, dpr) {
-  const MIN_SIDE = 128;                       // the arrows need 120 of these
-  const s = Math.max(1, Math.floor(Math.min((w - 2 * MIN_SIDE) * dpr / SCREEN_W, h * dpr / SCREEN_H)));
-  const sw = SCREEN_W * s / dpr, sh = SCREEN_H * s / dpr;
+  const minSide = clamp(w * 0.17, MIN_SIDE, 170);
+  const sw = Math.min(w - 2 * minSide, (h - 4) * SCREEN_W / SCREEN_H), sh = sw * SCREEN_H / SCREEN_W;
   const screen = rect((w - sw) / 2, (h - sh) / 2, sw, sh);
 
   // A column on each side, near the outer edge where the thumbs are, but not
   // touching it if there is room.
   const space = (w - sw) / 2;
-  const lx = clamp(space - MIN_SIDE, 4, EDGE);
+  const lx = clamp(space - MIN_SIDE, 4, 12);
   const cw = Math.min(space - lx - 4, 190), rx = w - lx - cw;
   const half = (cw - GAP) / 2;
   const pairH = clamp(h * 0.19, 48, 74);
@@ -107,6 +102,12 @@ function side(w, h, dpr) {
       fire: rect(rx, fireY, cw, fireH),
     },
   };
+}
+
+// How many times larger to draw a picture that is `size` pixels wide and shown
+// `css` wide: the next whole number up. Exact fits stay exact.
+export function zoomFor(size, css, dpr) {
+  return Math.max(1, Math.ceil(css * dpr / size - 0.02));
 }
 
 // Which way the thumb points, seen from the middle of the arrows. Always one

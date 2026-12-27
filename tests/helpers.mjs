@@ -59,15 +59,21 @@ window.AudioContext = class {
 // in 8x16 pieces, so that is how the recorder recognises one.
 globalThis.Image = class { width = 320; height = 200; async decode() {} };
 
-export const drawn = { letters: [], frames: [] };
+export const drawn = { letters: [], frames: [], sprites: [] };
 export function fakeCanvas() {
+  let ox = 0, oy = 0;
+  const saved = [];
   const ctx = {
+    save() { saved.push([ox, oy]); },
+    restore() { [ox, oy] = saved.pop(); },
+    translate(x, y) { ox += x; oy += y; },
     fillRect() {}, putImageData() {}, beginPath() {}, moveTo() {}, lineTo() {}, stroke() {},
     fillText() { throw new Error('text drawn with a system font'); },
     createImageData: (w, h) => ({ data: new Uint8ClampedArray(w * h * 4) }),
-    strokeRect: (x, y, w, h) => { drawn.frames.push({ x, y, w, h }); },
+    strokeRect: (x, y, w, h) => { drawn.frames.push({ x: x + ox, y: y + oy, w, h }); },
     drawImage: (img, ...a) => {
-      if (a[2] === 8 && a[3] === 16) drawn.letters.push({ x: a[4], y: a[5] });
+      if (a[2] === 8 && a[3] === 16) drawn.letters.push({ x: a[4] + ox, y: a[5] + oy });
+      if (a[2] === 32 && a[3] === 32) drawn.sprites.push({ x: a[4] + ox, y: a[5] + oy });
     },
   };
   return { width: 0, height: 0, getContext: () => ctx };

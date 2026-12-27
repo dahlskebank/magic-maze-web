@@ -62,6 +62,7 @@ export const NO_BOX  = { x: 104, y: 114, w: 60, h: 24 };
 const CREDIT_COLORS = { 'K': 255, 'R': 20, 'G': 30, 'B': 40, '.': 0 };
 
 let ctx = null;
+let reach = 2;         // tiles you see in each direction: 2 = the original 5x5
 
 export function init(canvas) {
   ctx = canvas.getContext('2d');
@@ -110,11 +111,47 @@ export function showsMaze(state) {
   return !['title', 'trainingSelect', 'endSequence', 'goodbye', 'help'].includes(mode);
 }
 
-// Both copy from the finished picture, so fades and icons come along by itself.
-export function drawMaze(c, picture) {
-  c.drawImage(picture, 15, 15, 162, 162, 0, 0, 162, 162);
+// The part of the picture the maze view shows: its size with a thin frame, and
+// where its corner is in the original coordinates (below 0 for wider views).
+// The magic map always gets the original size, or it would be tiny.
+export function mazePart(state, view) {
+  const n = state.mode === 'map' ? 5 : view;
+  return { n, size: n * TILE + 2, offset: VIEW_PX - 1 - (n - 5) * TILE / 2 };
 }
 
+export function drawMaze(c, picture, state, view) {
+  const { n, size, offset } = mazePart(state, view);
+  if (n === 5) c.drawImage(picture, offset, offset, size, size, 0, 0, size, size);
+  else drawWide(c, state, n);
+}
+
+// 7x7 or 9x9 tiles, which the original picture has no room for. Same drawing
+// code, moved so that the wizard stays in the middle.
+export function drawWide(c, state, n) {
+  const { size, offset } = mazePart(state, n);
+  const picture = ctx;
+  ctx = c;
+  reach = (n - 1) / 2;
+  c.save();
+  try {
+    c.fillStyle = '#777';                        // the frame, as in back.png
+    c.fillRect(0, 0, size, size);
+    c.translate(-offset, -offset);
+    drawScene(state);
+    if (state.mode === 'confirm' && state.modal) drawConfirm(state.modal);
+    if (state.gameOver && state.mode !== 'transition') drawGameOverBanner(state);
+    if (state.mode === 'transition') {
+      const { phase, progress } = state.transition;
+      drawFadeOverlay(phase === 'fadeIn' ? 1 - progress : progress);
+    }
+  } finally {
+    c.restore();
+    ctx = picture;
+    reach = 2;
+  }
+}
+
+// Copied from the finished picture, so fades and icons come along by itself.
 export function drawStrip(c, picture, state) {
   c.drawImage(picture, 250, 150, 1, 1, 0, 0, 320, 58);         // panel colour
   c.drawImage(picture, 178, 52, 142, 22, 8, 7, 142, 22);       // life, mana
@@ -137,13 +174,7 @@ function drawPlayFrame(state) {
   if (state.mode === 'map') {
     drawMagicMap(state);
   } else {
-    const vx = state.mode === 'lookAhead' ? state.lookAheadX : state.px;
-    const vy = state.mode === 'lookAhead' ? state.lookAheadY : state.py;
-    drawViewport(state, vx, vy);
-    drawPlayer(state, vx, vy);
-    drawMonsters(state, vx, vy);
-    drawSpell(state, vx, vy);
-    if (state.mode === 'lookAhead') drawEye();
+    drawScene(state);
   }
 
   // 3. HUD.
@@ -157,9 +188,19 @@ function drawPlayFrame(state) {
 
 // --- gameplay viewport --------------------------------------------------
 
+function drawScene(state) {
+  const vx = state.mode === 'lookAhead' ? state.lookAheadX : state.px;
+  const vy = state.mode === 'lookAhead' ? state.lookAheadY : state.py;
+  drawViewport(state, vx, vy);
+  drawPlayer(state, vx, vy);
+  drawMonsters(state, vx, vy);
+  drawSpell(state, vx, vy);
+  if (state.mode === 'lookAhead') drawEye();
+}
+
 function drawViewport(state, vx, vy) {
-  for (let dy = -2; dy <= 2; dy++) {
-    for (let dx = -2; dx <= 2; dx++) {
+  for (let dy = -reach; dy <= reach; dy++) {
+    for (let dx = -reach; dx <= reach; dx++) {
       const wx = vx + dx;
       const wy = vy + dy;
       const sx = VIEW_PX + (dx + 2) * TILE;
@@ -177,7 +218,7 @@ function drawViewport(state, vx, vy) {
 function drawPlayer(state, vx, vy) {
   const dx = state.px - vx;
   const dy = state.py - vy;
-  if (Math.abs(dx) > 2 || Math.abs(dy) > 2) return;
+  if (Math.abs(dx) > reach || Math.abs(dy) > reach) return;
   const sx = VIEW_PX + (dx + 2) * TILE;
   const sy = VIEW_PY + (dy + 2) * TILE;
   drawSprite(ctx, fgSheetIndex(state.pm), sx, sy);
@@ -188,7 +229,7 @@ function drawMonsters(state, vx, vy) {
     if (m.hp <= 0) continue;
     const dx = m.x - vx;
     const dy = m.y - vy;
-    if (Math.abs(dx) > 2 || Math.abs(dy) > 2) continue;
+    if (Math.abs(dx) > reach || Math.abs(dy) > reach) continue;
     const sx = VIEW_PX + (dx + 2) * TILE;
     const sy = VIEW_PY + (dy + 2) * TILE;
     drawSprite(ctx, fgSheetIndex(C_MONSTERS + m.type), sx, sy);
@@ -200,7 +241,7 @@ function drawSpell(state, vx, vy) {
   if (!sp) return;
   const dx = sp.x - vx;
   const dy = sp.y - vy;
-  if (Math.abs(dx) > 2 || Math.abs(dy) > 2) return;
+  if (Math.abs(dx) > reach || Math.abs(dy) > reach) return;
   const sx = VIEW_PX + (dx + 2) * TILE;
   const sy = VIEW_PY + (dy + 2) * TILE;
   drawSprite(ctx, fgSheetIndex(C_SPELL_BASE + sp.type), sx, sy);
@@ -400,7 +441,7 @@ function drawTransitionInfo(t) {
 function drawFadeOverlay(alpha) {
   if (alpha <= 0) return;
   ctx.fillStyle = `rgba(0,0,0,${Math.min(1, alpha)})`;
-  ctx.fillRect(0, 0, 320, 200);
+  ctx.fillRect(-100, -100, 520, 400);      // also covers the wider phone views
 }
 
 // --- end sequence -------------------------------------------------------
