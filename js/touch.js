@@ -17,12 +17,14 @@ import * as render from './render.js';
 import * as picture from './tap.js';
 import { layout, zoomFor, thumbDirection, SCREEN_W, SCREEN_H, STRIP_W, STRIP_H } from './layout.js';
 import { readView } from './save.js';
-import { drawSprite, fgSheetIndex } from './assets.js';
+import { drawSprite, fgSheetIndex, bgSheetIndex } from './assets.js';
 import { drawCentred } from './font.js';
 import { state } from './engine.js';
 
 // Sprite numbers of the original spell icons (MMAZE.PAS:71-72, :80).
 const ICON = { spell: 10, map: 13, heal: 14, mana: 15, look: 16 };
+
+const BRICKS = 3;              // the most common floor in the game, fits on all sides
 
 // Actions held down for as long as the button is.
 const BUTTONS = [
@@ -51,19 +53,26 @@ export function init(gameCanvas) {
   el.game = gameCanvas;
   const stage = gameCanvas.parentElement;
   document.body.classList.add('touch');
+  document.querySelector('meta[name="theme-color"]').content = '#1f1f1f';   // status bar like the floor
+
+  // The floor covers the whole screen, also beside the camera hole and below
+  // the system bar. Everything else goes in here, which stays clear of those.
+  el.safe = document.createElement('div');
+  el.safe.className = 'safe';
+  stage.append(el.safe);
 
   // The game keeps drawing its 320x200 picture on the original canvas. That one
   // is hidden; these two show it, or the part that matters, at the right size.
   el.game.hidden = true;
   el.view = canvas(1, 1);
   el.strip = canvas(1, 1);
-  stage.append(el.view, el.strip);
+  el.safe.append(el.view, el.strip);
   state.view = readView();
 
   for (const b of BUTTONS) {
     el[b.id] = button(b.label);
     el[b.id].addEventListener('pointerdown', (ev) => { if (grab(ev, b.id)) input.press(b.id, b.actions); });
-    stage.append(el[b.id]);
+    el.safe.append(el[b.id]);
   }
   el.fire.classList.add('fire');
 
@@ -77,11 +86,11 @@ export function init(gameCanvas) {
   }
   el.arrows.addEventListener('pointerdown', (ev) => { if (grab(ev, 'arrows')) steer(ev); });
   el.arrows.addEventListener('pointermove', (ev) => { if (fingers.get(ev.pointerId) === 'arrows') steer(ev); });
-  stage.append(el.arrows);
+  el.safe.append(el.arrows);
 
   el.menu = button('MENU');
   el.menu.addEventListener('click', modes.menuButton);
-  stage.append(el.menu);
+  el.safe.append(el.menu);
 
   buildMenu(stage);
   listenToPicture(el.view);
@@ -97,7 +106,9 @@ export function init(gameCanvas) {
   document.addEventListener('visibilitychange', releaseAll);
   catchBack();
   document.addEventListener('fullscreenchange', paintMenu);
-  window.addEventListener('resize', arrange);
+  // Not the window's resize event: the space beside the camera hole can change
+  // without one.
+  new ResizeObserver(arrange).observe(el.safe);
   arrange();
 }
 
@@ -183,13 +194,27 @@ function listenToPicture(target) {
 
 function arrange() {
   releaseAll();                 // after turning the phone the buttons are elsewhere
-  now = layout(window.innerWidth, window.innerHeight, window.devicePixelRatio || 1);
+  now = layout(el.safe.clientWidth, el.safe.clientHeight, window.devicePixelRatio || 1);
+  layFloor();
   state.upright = now.kind === 'upright';
   for (const [id, r] of Object.entries(now.buttons)) place(el[id], r);
   for (const d of DIRECTIONS) paintArrow(el.arm[d], d);
   for (const b of BUTTONS) paint(el[b.id], b.label, b.icon);
   paint(el.menu, modes.menuLabel(), null);
   paintMenu();
+}
+
+// Bricks at about the size they have in the maze, in whole device pixels. The
+// style sheet darkens them, so the buttons and the picture stand out.
+function layFloor() {
+  const stage = el.safe.parentElement;
+  if (!el.floor) {
+    const c = canvas(32, 32);
+    drawSprite(c.getContext('2d'), bgSheetIndex(BRICKS), 0, 0);
+    el.floor = c.toDataURL();
+    stage.style.setProperty('--floor', `url(${el.floor})`);
+  }
+  stage.style.setProperty('--floor-size', `${32 * Math.max(1, Math.round(now.dpr * 1.5)) / now.dpr}px`);
 }
 
 function place(node, r) {

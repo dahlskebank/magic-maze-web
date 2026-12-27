@@ -39,8 +39,25 @@ html, body {
 .touch { overscroll-behavior: none; }
 .touch [hidden] { display: none !important; }
 .touch .stone canvas, .touch .panel > canvas { image-rendering: pixelated; }
-.touch #stage { display: block; }
-.touch #stage > * { position: absolute; margin: 0; }
+
+/* The dungeon floor behind the buttons: bricks from the game, darkened. */
+.touch #stage {
+  display: block;
+  background:
+    linear-gradient(rgba(0, 0, 0, .5), rgba(0, 0, 0, .5)),
+    var(--floor) 0 0 / var(--floor-size) #1c1c1c;
+  image-rendering: pixelated;
+}
+/* Clear of the camera hole and the system bars. */
+.safe {
+  position: absolute;
+  inset: env(safe-area-inset-top, 0) env(safe-area-inset-right, 0)
+         env(safe-area-inset-bottom, 0) env(safe-area-inset-left, 0);
+}
+.safe > * { position: absolute; margin: 0; }
+/* The pictures lie sunk into the floor, the buttons stand on it. */
+.safe > canvas { box-shadow: 0 0 0 2px #111; image-rendering: auto; }
+.safe > .stone, .arrows .stone { box-shadow: 0 0 0 1px #111, 3px 4px 0 rgba(0, 0, 0, .45); }
 
 /* A stone block, like the walls in the maze: light from the top left. */
 .stone {
@@ -72,6 +89,7 @@ html, body {
 .arm-down  { grid-area: 3 / 2; }
 
 .panel {
+  position: absolute;
   inset: 0;
   z-index: 1;
   display: grid;

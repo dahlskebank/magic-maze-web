@@ -20,8 +20,8 @@ On its side the original screen stays complete, with buttons on both sides.
 - **Sizes:** `layout.js` works out every position from the screen size. Changed after the first
   test on a Pixel: the pictures now fill the width. They are drawn in a whole multiple and shrunk
   a little by the browser, instead of leaving a gap at the sides.
-- **View:** upright, MENU switches between 5x5 (the original, the default), 7x7 and 9x9 tiles, and
-  the choice is remembered. Daniel's idea. Seeing further makes the game easier: monsters show up
+- **View:** upright, MENU switches between 5x5 (the original), 7x7 and 9x9 tiles, and the choice
+  is remembered. Daniel's idea; he likes 7x7 best on his phone, but 5x5 stays the default. Seeing further makes the game easier: monsters show up
   earlier and Look is needed less. On its side the original picture only has room for 5x5.
 - **Arrows:** one direction at a time; the thumb can slide between them. Two directions at once
   make the wizard spin on the spot, as in the original.
@@ -35,7 +35,9 @@ On its side the original screen stays complete, with buttons on both sides.
   the page and losing the game. On the title screen it leaves as usual. The arrows also keep
   20 px from the edge where there is room, because that swipe starts there.
 - **Texts:** "press any key" becomes "tap to continue", and the help screen explains the buttons.
-- **Look:** buttons are stone blocks like the maze walls, with the original icons and font.
+- **Look:** buttons are stone blocks like the maze walls, with the original icons and font. They
+  stand on the brick floor of the game, darkened, which covers the whole screen including the
+  strips by the camera hole and the system bar. Buttons and pictures stay clear of those.
 
 ## Parts
 
